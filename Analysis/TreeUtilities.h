@@ -275,6 +275,7 @@ void TreeBuffer::ReadRun2TreeIntoBuffer(TChain *tree, GlobalOptions optns)
   }
   if (optns.doIsoGamma)
   {
+
     tree->SetBranchAddress("Cluster_E", &Cluster_E);
     tree->SetBranchAddress("Cluster_Px", &Cluster_Px);
     tree->SetBranchAddress("Cluster_Py", &Cluster_Py);

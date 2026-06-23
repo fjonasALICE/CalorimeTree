@@ -65,6 +65,31 @@ void createTree() {
     outputTree->Branch("jetsubstr_data_ptsubleading", &fBuffer_jetsubstr_data_ptsubleading);
     outputTree->Branch("jetsubstr_data_theta",        &fBuffer_jetsubstr_data_theta);
 
+    if (isMC) {
+      outputTree->Branch("mc_event_weight", &fBuffer_mc_event_weight);
+      outputTree->Branch("mc_event_rho", &fBuffer_mc_event_rho);
+      outputTree->Branch("mc_event_ismultipleassigned", &fBuffer_mc_event_ismultipleassigned);
+      outputTree->Branch("cluster_mc_data_origin", &fBuffer_cluster_mc_data_origin);
+      // TODO check why leading energy fraction is sometimes above one (is the amplitude the one from MC particle maybe?)
+      outputTree->Branch("cluster_mc_data_leadingenergyfraction", &fBuffer_cluster_mc_data_leadingenergyfraction);
+      outputTree->Branch("mcparticle_energy", &fBuffer_mcparticle_energy);
+      outputTree->Branch("mcparticle_eta", &fBuffer_mcparticle_eta);
+      outputTree->Branch("mcparticle_phi", &fBuffer_mcparticle_phi);
+      outputTree->Branch("mcparticle_pt", &fBuffer_mcparticle_pt);
+      outputTree->Branch("mcparticle_pdgcode", &fBuffer_mcparticle_pdgcode);
+      outputTree->Branch("mcparticle_mcisolation", &fBuffer_mcparticle_mcisolation);
+      outputTree->Branch("mcparticle_origin", &fBuffer_mcparticle_origin);
+      outputTree->Branch("mcjet_pt", &fBuffer_mcjet_pt);
+      outputTree->Branch("mcjet_eta", &fBuffer_mcjet_eta);
+      outputTree->Branch("mcjet_phi", &fBuffer_mcjet_phi);
+      outputTree->Branch("mcjet_radius", &fBuffer_mcjet_radius);
+      outputTree->Branch("mcjet_energy", &fBuffer_mcjet_energy);
+      outputTree->Branch("mcjet_mass", &fBuffer_mcjet_mass);
+      outputTree->Branch("mcjet_area", &fBuffer_mcjet_area);
+      outputTree->Branch("mcjet_perpconerho", &fBuffer_mcjet_perpconerho);
+      outputTree->Branch("jet_mc_data_matchedjetindexgeo", &fBuffer_jet_mc_data_matchedjetindexgeo);
+      outputTree->Branch("jet_mc_data_matchedjetindexpt", &fBuffer_jet_mc_data_matchedjetindexpt);
+    }
 }
 
 void clearBuffers(){
@@ -94,17 +119,46 @@ void clearBuffers(){
     fBuffer_cluster_data_match_deta->clear();
     fBuffer_cluster_data_match_dphi->clear();
     fBuffer_cluster_data_match_p->clear();
+    if (isMC) {
+      fBuffer_cluster_mc_data_origin->clear();
+      fBuffer_cluster_mc_data_leadingenergyfraction->clear();
+      fBuffer_mcparticle_energy->clear();
+      fBuffer_mcparticle_eta->clear();
+      fBuffer_mcparticle_phi->clear();
+      fBuffer_mcparticle_pt->clear();
+      fBuffer_mcparticle_pdgcode->clear();
+      fBuffer_mcparticle_mcisolation->clear();
+      fBuffer_mcparticle_origin->clear();
+      fBuffer_mcjet_pt->clear();
+      fBuffer_mcjet_eta->clear();
+      fBuffer_mcjet_phi->clear();
+      fBuffer_mcjet_radius->clear();
+      fBuffer_mcjet_energy->clear();
+      fBuffer_mcjet_mass->clear();
+      fBuffer_mcjet_area->clear();
+      fBuffer_mcjet_perpconerho->clear();
+      fBuffer_jet_mc_data_matchedjetindexgeo->clear();
+      fBuffer_jet_mc_data_matchedjetindexpt->clear();
+    }
     fBuffer_jetsubstr_data_nentries->clear();
     fBuffer_jetsubstr_data_energymother->clear();
     fBuffer_jetsubstr_data_ptleading->clear();
     fBuffer_jetsubstr_data_ptsubleading->clear();
     fBuffer_jetsubstr_data_theta->clear();
+  
+
 }
 
-void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJetSubstr){
+void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJetSubstr, TTree* tMCEvent = nullptr, TTree* tMCGamma = nullptr, TTree* tMCParticle = nullptr, TTree* tMCJet = nullptr, TTree* tMCJetMatching = nullptr){
     std::unordered_map<int, std::vector<int>> jetMap;
     std::unordered_map<int, std::vector<int>> clusterMap;
+    std::unordered_map<int, std::vector<int>> clusterMCInfoMap;
+    std::unordered_map<int, std::vector<int>> mcParticleMap;
+    std::unordered_map<int, std::vector<int>> mcJetMap;
+    std::unordered_map<int, std::vector<int>> chJetMCInfoMap;
     std::unordered_map<int, std::vector<int>> jetSubstrMap;
+
+
     if (!tEvents) {
     cout << "-> Collisions is not found. Skipping this file" << endl;
         return;
@@ -121,6 +175,19 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
     cout << "-> Jet substructure is not found. I will not convert this to the output tree" << endl;
         // return;
     }
+    if (isMC && !tMCGamma) {
+    cout << "-> MC cluster info is not found. I will fill cluster MC info with defaults" << endl;
+    }
+    if (isMC && !tMCParticle) {
+    cout << "-> MC particle tree is not found. I will not fill mcparticle branches" << endl;
+    }
+    if (isMC && !tMCJet) {
+    cout << "-> MC jet tree is not found. I will not fill mcjet branches" << endl;
+    }
+    if (isMC && !tMCJetMatching) {
+    cout << "-> Charged jet MC info tree is not found. I will fill jet MC matching with defaults" << endl;
+    }
+    
 
     // loop over all jets
      for (int j = 0; j < tJets->GetEntries(); j++) {
@@ -134,6 +201,36 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
       tClusters->GetEntry(j);
       int collisionID = tClusters->GetBranch("fIndexGjEvents")->GetLeaf("fIndexGjEvents")->GetValue();
       clusterMap[collisionID].push_back(j);
+    }
+
+    if (isMC && tMCGamma) {
+      for (int j = 0; j < tMCGamma->GetEntries(); j++) {
+        tMCGamma->GetEntry(j);
+        int collisionID = tMCGamma->GetBranch("fIndexGjEvents")->GetLeaf("fIndexGjEvents")->GetValue();
+        clusterMCInfoMap[collisionID].push_back(j);
+      }
+    }
+
+    if (isMC && tMCParticle) {
+      for (int j = 0; j < tMCParticle->GetEntries(); j++) {
+        tMCParticle->GetEntry(j);
+        int collisionID = tMCParticle->GetBranch("fIndexGjEvents")->GetLeaf("fIndexGjEvents")->GetValue();
+        mcParticleMap[collisionID].push_back(j);
+      }
+    }
+    if (isMC && tMCJet) {
+      for (int j = 0; j < tMCJet->GetEntries(); j++) {
+        tMCJet->GetEntry(j);
+        int collisionID = tMCJet->GetBranch("fIndexGjEvents")->GetLeaf("fIndexGjEvents")->GetValue();
+        mcJetMap[collisionID].push_back(j);
+      }
+    }
+    if (isMC && tMCJetMatching) {
+      for (int j = 0; j < tMCJetMatching->GetEntries(); j++) {
+        tMCJetMatching->GetEntry(j);
+        int collisionID = tMCJetMatching->GetBranch("fIndexGjEvents")->GetLeaf("fIndexGjEvents")->GetValue();
+        chJetMCInfoMap[collisionID].push_back(j);
+      }
     }
 
     // Set up branch addresses for jet substructure (vector<vector<float>> per event)
@@ -177,7 +274,13 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
       fBuffer_eventselection = tEvents->GetBranch("fEventSel")->GetLeaf("fEventSel")->GetValue();
       fBuffer_alias = tEvents->GetBranch("fAlias")->GetLeaf("fAlias")->GetValue();
       fBuffer_occupancy = tEvents->GetBranch("fOccupancy")->GetLeaf("fOccupancy")->GetValue();
-      // 
+      
+      if (isMC) {
+        tMCEvent->GetEntry(j);
+        fBuffer_mc_event_weight = tMCEvent->GetBranch("fWeight")->GetLeaf("fWeight")->GetValue();
+        fBuffer_mc_event_rho = tMCEvent->GetBranch("fRho")->GetLeaf("fRho")->GetValue();
+        fBuffer_mc_event_ismultipleassigned = tMCEvent->GetBranch("fIsMultipleAssigned")->GetLeaf("fIsMultipleAssigned")->GetValue();
+      }
 
       // loop over jets for this event
         for (int k = 0; k < jetMap[collisionID].size(); k++) {
@@ -192,6 +295,17 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
             fBuffer_jet_data_leadingtrackpt->push_back((Float_t)tJets->GetBranch("fLeadingTrackPt")->GetLeaf("fLeadingTrackPt")->GetValue());
             fBuffer_jet_data_perpconerho->push_back((Float_t)tJets->GetBranch("fPerpConeRho")->GetLeaf("fPerpConeRho")->GetValue());
             fBuffer_jet_data_nconstituents->push_back((UShort_t)tJets->GetBranch("fNConstituents")->GetLeaf("fNConstituents")->GetValue());
+            if (isMC) {
+              Int_t matchedJetIndexGeo = -1;
+              Int_t matchedJetIndexPt = -1;
+              if (tMCJetMatching && k < (int)chJetMCInfoMap[collisionID].size()) {
+                tMCJetMatching->GetEntry(chJetMCInfoMap[collisionID].at(k));
+                matchedJetIndexGeo = (Int_t)tMCJetMatching->GetBranch("fMatchedJetIndexGeo")->GetLeaf("fMatchedJetIndexGeo")->GetValue();
+                matchedJetIndexPt = (Int_t)tMCJetMatching->GetBranch("fMatchedJetIndexPt")->GetLeaf("fMatchedJetIndexPt")->GetValue();
+              }
+              fBuffer_jet_mc_data_matchedjetindexgeo->push_back(matchedJetIndexGeo);
+              fBuffer_jet_mc_data_matchedjetindexpt->push_back(matchedJetIndexPt);
+            }
         }
 
 
@@ -214,6 +328,44 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
             fBuffer_cluster_data_match_deta->push_back(tClusters->GetBranch("fTMdeltaEta")->GetLeaf("fTMdeltaEta")->GetValue());
             fBuffer_cluster_data_match_dphi->push_back(tClusters->GetBranch("fTMdeltaPhi")->GetLeaf("fTMdeltaPhi")->GetValue());
             fBuffer_cluster_data_match_p->push_back(tClusters->GetBranch("fTMtrackP")->GetLeaf("fTMtrackP")->GetValue());
+
+            if (isMC) {
+              UShort_t origin = 0;
+              Float_t leadingEnergyFraction = -1.f;
+              if (tMCGamma && k < (int)clusterMCInfoMap[collisionID].size()) {
+                tMCGamma->GetEntry(clusterMCInfoMap[collisionID].at(k));
+                origin = (UShort_t)tMCGamma->GetBranch("fOrigin")->GetLeaf("fOrigin")->GetValue();
+                leadingEnergyFraction = (Float_t)tMCGamma->GetBranch("fLeadingEnergyFraction")->GetLeaf("fLeadingEnergyFraction")->GetValue();
+              }
+              fBuffer_cluster_mc_data_origin->push_back(origin);
+              fBuffer_cluster_mc_data_leadingenergyfraction->push_back(leadingEnergyFraction);
+            }
+        }
+
+        if (isMC && tMCParticle) {
+            for (int k = 0; k < (int)mcParticleMap[collisionID].size(); k++) {
+                tMCParticle->GetEntry(mcParticleMap[collisionID].at(k));
+                fBuffer_mcparticle_energy->push_back((Float_t)tMCParticle->GetBranch("fEnergy")->GetLeaf("fEnergy")->GetValue());
+                fBuffer_mcparticle_eta->push_back((Float_t)tMCParticle->GetBranch("fEta")->GetLeaf("fEta")->GetValue());
+                fBuffer_mcparticle_phi->push_back((Float_t)tMCParticle->GetBranch("fPhi")->GetLeaf("fPhi")->GetValue());
+                fBuffer_mcparticle_pt->push_back((Float_t)tMCParticle->GetBranch("fPt")->GetLeaf("fPt")->GetValue());
+                fBuffer_mcparticle_pdgcode->push_back((UShort_t)tMCParticle->GetBranch("fPdgCode")->GetLeaf("fPdgCode")->GetValue());
+                fBuffer_mcparticle_mcisolation->push_back((Float_t)tMCParticle->GetBranch("fMCIsolation")->GetLeaf("fMCIsolation")->GetValue());
+                fBuffer_mcparticle_origin->push_back((UShort_t)tMCParticle->GetBranch("fOrigin")->GetLeaf("fOrigin")->GetValue());
+            }
+        }
+        if (isMC && tMCJet) {
+            for (int k = 0; k < (int)mcJetMap[collisionID].size(); k++) {
+                tMCJet->GetEntry(mcJetMap[collisionID].at(k));
+                fBuffer_mcjet_pt->push_back((Float_t)tMCJet->GetBranch("fPt")->GetLeaf("fPt")->GetValue());
+                fBuffer_mcjet_eta->push_back((Float_t)tMCJet->GetBranch("fEta")->GetLeaf("fEta")->GetValue());
+                fBuffer_mcjet_phi->push_back((Float_t)tMCJet->GetBranch("fPhi")->GetLeaf("fPhi")->GetValue());
+                fBuffer_mcjet_radius->push_back((Float_t)tMCJet->GetBranch("fRadius")->GetLeaf("fRadius")->GetValue() / 100.);
+                fBuffer_mcjet_energy->push_back((Float_t)tMCJet->GetBranch("fEnergy")->GetLeaf("fEnergy")->GetValue());
+                fBuffer_mcjet_mass->push_back((Float_t)tMCJet->GetBranch("fMass")->GetLeaf("fMass")->GetValue());
+                fBuffer_mcjet_area->push_back((Float_t)tMCJet->GetBranch("fArea")->GetLeaf("fArea")->GetValue());
+                fBuffer_mcjet_perpconerho->push_back((Float_t)tMCJet->GetBranch("fPerpConeRho")->GetLeaf("fPerpConeRho")->GetValue());
+            }
         }
 
         // Read jet substructure for this event (if exists).
@@ -240,6 +392,7 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
         clearBuffers();
 
     }
+
     
 }
 
@@ -250,6 +403,13 @@ void processFile(TFile *inputFile) {
   TTree * O2gjgamma = nullptr;
   TTree * O2gjjet = nullptr;
   TTree * O2gjjetsubstr = nullptr;
+
+  // initialize trees that will only be needed for MC
+  TTree* O2gjmcevent = nullptr;
+  TTree* O2gjgammamcinfo = nullptr;
+  TTree* O2gjmcparticle = nullptr;
+  TTree* gjchjetmcinfo = nullptr;
+  TTree* gjmcjet = nullptr;
 
   // loop over all directories and print name
   TIter next(inputFile->GetListOfKeys());
@@ -275,24 +435,55 @@ void processFile(TFile *inputFile) {
       } else if (strcmp(tree->GetName(), "O2gjjetsubstr") == 0) {
         O2gjjetsubstr = tree;
       }
+
+      if (isMC) {
+        if (strcmp(tree->GetName(), "O2gjmcevent") == 0) {
+          O2gjmcevent = tree;
+
+        } else if (strcmp(tree->GetName(), "O2gjgammamcinfo") == 0) {
+          O2gjgammamcinfo = tree;
+        } else if (strcmp(tree->GetName(), "O2gjmcparticle") == 0) {
+          O2gjmcparticle = tree;
+        }
+        if (strcmp(tree->GetName(), "O2gjchjetmcinfo") == 0) {
+          gjchjetmcinfo = tree;
+        } else if (strcmp(tree->GetName(), "O2gjmcjet") == 0) {
+          gjmcjet = tree;
+        }
+      }
     }
+
+    // now do the MC part
+
     cout << "Processing directory " << dir->GetName() << endl;
     // build event
-    readAndFillTree(O2gjevent, O2gjgamma, O2gjjet, O2gjjetsubstr);
+    if (isMC) {
+      readAndFillTree(O2gjevent, O2gjgamma, O2gjjet, O2gjjetsubstr, O2gjmcevent, O2gjgammamcinfo, O2gjmcparticle, gjmcjet, gjchjetmcinfo);
+    } else {
+      readAndFillTree(O2gjevent, O2gjgamma, O2gjjet, O2gjjetsubstr);
+    }
 
     // delete all TTrees
-    delete O2gjevent;
-    delete O2gjgamma;
-    delete O2gjjet;
-    delete O2gjjetsubstr;
+    if (isMC) {
+      delete O2gjmcevent;
+      delete O2gjgammamcinfo;
+      delete O2gjmcparticle;
+      delete gjchjetmcinfo;
+      delete gjmcjet;
+    } else {
+      delete O2gjevent;
+      delete O2gjgamma;
+      delete O2gjjet;
+      delete O2gjjetsubstr;
   }
+}
 }
 void convertGammaJetRun3Tree(TString inputFileList = "",
                        TString outputFileName = "output/test.root",
-                      Bool_t isMC = kFALSE) {
+                      Bool_t kIsMC = kFALSE) {
 
   TFile *outFile = new TFile(outputFileName.Data(), "RECREATE");
-  fIsMC = isMC;
+  isMC = kIsMC;
 
   createTree();
 

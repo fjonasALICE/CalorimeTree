@@ -5,9 +5,9 @@ import subprocess
 import threading
 import logging
 import time
+import shutil
 from pathlib import Path
 from rich.logging import RichHandler
-import glob
 
 # setup logging
 logging.basicConfig(
@@ -26,10 +26,11 @@ if __name__ == "__main__":
     parser.add_argument("--filename", help="The input filename", default="AO2D.root")
     parser.add_argument("--nFilesPerJob", help="The number of files to convert per job", default=1)
     parser.add_argument("--local", action="store_true", help="Run locally with bash instead of sbatch without splitting")
+    parser.add_argument("--mc", action="store_true", help="This file contains MC information", default=False)
     args = parser.parse_args()
 
     input_dir = Path(args.input)
-    output_dir = args.output
+    output_dir = Path(args.output) if args.output else input_dir / "converted"
 
     # check if input dir is specified
     if not input_dir.exists():
@@ -38,38 +39,33 @@ if __name__ == "__main__":
     log.info(f"Using input directory {input_dir}")
     
     # if args.output is empty, then use input_dir/converted
-    if output_dir == "":
-        log.info(f"No output directory specified. Using {input_dir / 'converted'}")
-        output_dir = input_dir / "converted"
+    if args.output == "":
+        log.info(f"No output directory specified. Using {output_dir}")
 
    
     # create output directory if it does not exist
     if not output_dir.exists():
         log.info(f"Creating output directory {output_dir}")
-        os.makedirs(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
 
     # find recursively all files in the input directory and all its subfolders
     # Find all files with the specified filename recursively in the input directory
     filename = args.filename  # Default is "AO2D.root" from the arguments
     log.info(f"Searching for files named '{filename}' in {input_dir} and its subdirectories")
     
-    # Use glob to find all matching files recursively
-    files = glob.glob(str(input_dir / "**" / filename), recursive=True)
-    
-    # Convert to Path objects for easier handling
-    files = [str(Path(f)) for f in files]
+    # Find matching files recursively as Path objects
+    files = list(input_dir.rglob(filename))
     
     log.info(f"Found {len(files)} {filename} files in total")
     
     # make sure none of the paths contains the word "converted"
-    files = [f for f in files if "converted" not in f]
+    files = [f for f in files if "converted" not in str(f)]
     # for each file that is included, the same directory also has to contain a file called dpl-config.json, oderwise, skip the file
     # Filter files to only include those where the directory also contains dpl-config.json
     log.info(f"Found {len(files)} files to convert before checking for stuck jobs")
     filtered_files = []
     for file in files:
-        file_path = Path(file)
-        file_dir = file_path.parent
+        file_dir = file.parent
         dpl_config_path = file_dir / "dpl-config.json"
         
         filtered_files.append(file)
@@ -105,14 +101,14 @@ if __name__ == "__main__":
 
     # create a empty file to store a list of all output files with touch
     outputfileslist = output_dir / "GammaTreeList.txt"
-    os.system(f"touch {outputfileslist}")
+    outputfileslist.touch(exist_ok=True)
 
 
     # remove the tmp directory if it exists
     if tmpdir.exists():
-        os.system(f"rm -rf {tmpdir}")
+        shutil.rmtree(tmpdir)
     log.info(f"Creating tmp directory {tmpdir}")
-    os.makedirs(tmpdir)
+    tmpdir.mkdir(parents=True, exist_ok=True)
     # write each chunk to a tmp file and submit a job
     slurmJobIDs = []
     for i, filechunk in enumerate(filechunks):
@@ -125,14 +121,17 @@ if __name__ == "__main__":
         tmpfile = tmpdir / f"tmpfile_{i}.txt"
         with open(tmpfile, "w") as f:
             for file in filechunk:
-                f.write(file + "\n")
+                f.write(f"{file}\n")
 
         tmpscript = tmpdir / f"RunJob_{i}.sh" 
         with open(tmpscript, "w") as f:
             f.write("#!/bin/bash\n")
             f.write(f"inputfilelist={tmpfile}\n")
             f.write(f"outputfile={outputfolder / 'GammaJetTrees.root'}\n")
-            f.write("root -x -q -b \"convertGammaJetRun3Tree.cpp(\\\"$inputfilelist\\\",\\\"$outputfile\\\")\"\n")
+            if args.mc:
+                f.write("root -x -q -b \"convertGammaJetRun3Tree.cpp(\\\"$inputfilelist\\\",\\\"$outputfile\\\", kTRUE)\"\n")
+            else:
+                f.write("root -x -q -b \"convertGammaJetRun3Tree.cpp(\\\"$inputfilelist\\\",\\\"$outputfile\\\", kFALSE)\"\n")
             # append the outputfile to the outputfileslist using sem with lock
             f.write("rm $inputfilelist")
         

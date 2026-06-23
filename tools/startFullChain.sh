@@ -14,7 +14,7 @@ outputTreeName=0002_LHC24_pass1_skimmed_RhoSparse
 # check for broken jobs and resubmit them
 # python3 findCrashedJobsAndResubmit.py --inputfolder=/alf/data/calorimetrees/JE_PbPb_AO2D/${outputTreeName}
 
-hadd -f -k /alf/data/calorimetrees/${folder}/${outputTreeName}/AnalysisResults_merged.root $(find /alf/data/calorimetrees/${folder}/${outputTreeName} -type f -name "AnalysisResults.root")
+# hadd -f -k /alf/data/calorimetrees/${folder}/${outputTreeName}/AnalysisResults_merged.root $(find /alf/data/calorimetrees/${folder}/${outputTreeName} -type f -name "AnalysisResults.root")
 
 # Run conversion to appropriate format
 python3 startConversion.py --input=/alf/data/calorimetrees/${folder}/${outputTreeName} --nFilesPerJob=10 

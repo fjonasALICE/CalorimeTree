@@ -11,8 +11,7 @@
 #include "TFile.h"
 #include "TTree.h"
 
-
-
+bool isMC = false;
 
 // Tree definitions
 Float_t fBuffer_multiplicity;
@@ -21,6 +20,12 @@ Float_t fBuffer_rho;
 uint8_t fBuffer_eventselection;
 uint32_t fBuffer_alias;
 Int_t fBuffer_occupancy;
+
+// MC event properties
+Float_t fBuffer_mc_event_weight;
+Float_t fBuffer_mc_event_rho;
+Bool_t fBuffer_mc_event_ismultipleassigned;
+
 // jet
 std::vector<Float_t> *fBuffer_jet_data_pt;
 std::vector<Float_t> *fBuffer_jet_data_eta;
@@ -51,6 +56,31 @@ std::vector<Float_t> *fBuffer_cluster_data_perpconerho;
 std::vector<Float_t> *fBuffer_cluster_data_match_deta;
 std::vector<Float_t> *fBuffer_cluster_data_match_dphi;
 std::vector<Float_t> *fBuffer_cluster_data_match_p;
+std::vector<UShort_t> *fBuffer_cluster_mc_data_origin;
+std::vector<Float_t> *fBuffer_cluster_mc_data_leadingenergyfraction;
+
+// mc particles (gen level)
+std::vector<Float_t> *fBuffer_mcparticle_energy;
+std::vector<Float_t> *fBuffer_mcparticle_eta;
+std::vector<Float_t> *fBuffer_mcparticle_phi;
+std::vector<Float_t> *fBuffer_mcparticle_pt;
+std::vector<UShort_t> *fBuffer_mcparticle_pdgcode;
+std::vector<Float_t> *fBuffer_mcparticle_mcisolation;
+std::vector<UShort_t> *fBuffer_mcparticle_origin;
+
+// mc jets (gen level)
+std::vector<Float_t> *fBuffer_mcjet_pt;
+std::vector<Float_t> *fBuffer_mcjet_eta;
+std::vector<Float_t> *fBuffer_mcjet_phi;
+std::vector<Float_t> *fBuffer_mcjet_radius;
+std::vector<Float_t> *fBuffer_mcjet_energy;
+std::vector<Float_t> *fBuffer_mcjet_mass;
+std::vector<Float_t> *fBuffer_mcjet_area;
+std::vector<Float_t> *fBuffer_mcjet_perpconerho;
+
+// MC info for reconstructed charged jets
+std::vector<Int_t> *fBuffer_jet_mc_data_matchedjetindexgeo;
+std::vector<Int_t> *fBuffer_jet_mc_data_matchedjetindexpt;
 
 // jet substructure - flat array + count pattern
 // fBuffer_jetsubstr_data_nentries[k] = number of splittings for jet k in this event
@@ -64,7 +94,7 @@ std::vector<Float_t> *fBuffer_jetsubstr_data_theta;
 
 // define global switches
 Bool_t fIsPbPb = kFALSE;
-Bool_t fIsMC = kFALSE;
+
 
 //----
 // define output tree
