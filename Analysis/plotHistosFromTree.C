@@ -259,11 +259,11 @@ void plotEventQA(TDirectory* dEvent, TDirectory* dEventQA, GlobalOptions optns)
   EXIT
 }
 
-void plotJets(TDirectory *dJets, GlobalOptions optns)
+void plotJets(TDirectory *dJets, GlobalOptions optns, TString dirname)
 {
   ENTER
 
-  const char *outputDir = Form("%s/Jets", optns.analysisDirPath.Data());
+  const char *outputDir = Form("%s/%s", optns.analysisDirPath.Data(), dirname.Data());
   createDirectory(outputDir);
 
   if (optns.isMC)
@@ -271,11 +271,14 @@ void plotJets(TDirectory *dJets, GlobalOptions optns)
     // Plot response matrix
     TH2F *hDLJetPtVsPLJetPt = (TH2F *)dJets->Get("hDLJetPtVsPLJetPt");
     hDLJetPtVsPLJetPt->Sumw2();
+    // debug output how many entries are in the histogram
+    std::cout << "Number of entries in hDLJetPtVsPLJetPt: " << hDLJetPtVsPLJetPt->GetEntries() << std::endl;
     Plotting2D PResponseMatrix;
     PResponseMatrix.New(hDLJetPtVsPLJetPt);
     PResponseMatrix.SetAxisLabel("#bf{#it{p}_{T}^{DL} (GeV/#it{c})}", "#bf{#it{p}_{T}^{PL} (GeV/#it{c})}");
-    PResponseMatrix.SetAxisRange(5, 200, 5, 200, 1E-10, 1E1);
-    PResponseMatrix.Plot(Form("%s/ResponseMatrix.%s", outputDir, suffix), 1, 1, 1);
+    
+    PResponseMatrix.SetAxisRange(0, 200, 0, 200);
+    PResponseMatrix.Plot(Form("%s/ResponseMatrix.%s", outputDir, suffix), 0, 0, 1);
 
     // Plot response matrix projections
     const int NProjections = 5;
@@ -1932,7 +1935,7 @@ void plotHistosFromTree(TString AnalysisDirectory, bool isDebugRun = false, TStr
   //        Jet Plots
   // -------------------------
   TDirectory *dJets = (TDirectory *)fIn->Get("Jets");   
-  if(dJets) plotJets(dJets, optns);
+  if(dJets) plotJets(dJets, optns, "Jets");
   else WARN("Dir Jets not found. Skipping");
   if (optns.doQA)
   {
@@ -1955,9 +1958,9 @@ void plotHistosFromTree(TString AnalysisDirectory, bool isDebugRun = false, TStr
   // now do plots only for the events where an exclusive trigger photon was found
   TDirectory *dJetWithPhotonSignalTrigger = (TDirectory *)fIn->Get("JetsWithPhotonSignalTrigger");
   TDirectory *dJetWithPhotonReferenceTrigger = (TDirectory *)fIn->Get("JetsWithPhotonReferenceTrigger");
-  if(dJetWithPhotonSignalTrigger) plotJets(dJetWithPhotonSignalTrigger, optns);
+  if(dJetWithPhotonSignalTrigger) plotJets(dJetWithPhotonSignalTrigger, optns, "JetsWithPhotonSignalTrigger");
   else WARN("Dir JetWithPhotonSignalTrigger not found. Skipping");
-  if(dJetWithPhotonReferenceTrigger) plotJets(dJetWithPhotonReferenceTrigger, optns);
+  if(dJetWithPhotonReferenceTrigger) plotJets(dJetWithPhotonReferenceTrigger, optns, "JetsWithPhotonReferenceTrigger");
   else WARN("Dir JetWithPhotonReferenceTrigger not found. Skipping");
 
   if (optns.doQA)
@@ -1973,9 +1976,9 @@ void plotHistosFromTree(TString AnalysisDirectory, bool isDebugRun = false, TStr
   // now do plots only for the events where an exclusive trigger merged pi0 was found
   TDirectory *dJetWithMergedPi0SignalTrigger = (TDirectory *)fIn->Get("JetsWithMergedPi0SignalTrigger");
   TDirectory *dJetWithMergedPi0ReferenceTrigger = (TDirectory *)fIn->Get("JetsWithMergedPi0ReferenceTrigger");
-  if(dJetWithMergedPi0SignalTrigger) plotJets(dJetWithMergedPi0SignalTrigger, optns);
+  if(dJetWithMergedPi0SignalTrigger) plotJets(dJetWithMergedPi0SignalTrigger, optns, "JetsWithMergedPi0SignalTrigger");
   else WARN("Dir JetWithMergedPi0SignalTrigger not found. Skipping");
-  if(dJetWithMergedPi0ReferenceTrigger) plotJets(dJetWithMergedPi0ReferenceTrigger, optns);
+  if(dJetWithMergedPi0ReferenceTrigger) plotJets(dJetWithMergedPi0ReferenceTrigger, optns, "JetsWithMergedPi0ReferenceTrigger");
   else WARN("Dir JetWithMergedPi0ReferenceTrigger not found. Skipping");
 
   if (optns.doQA)

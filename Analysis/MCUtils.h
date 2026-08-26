@@ -1,69 +1,53 @@
 #include "PlottingClass.h"
+#include <cstdint>
 
-enum mcTypes { kMCPhoton,
-               kMCPrompt,
-               kMCFragmentation,
-               kMCISR,
-               kMCPi0Decay,
-               kMCEtaDecay,
-               kMCOtherDecay,
-               kMCDecayPairLost,
-               kMCDecayPairInCalo,
-               kMCDecayDalitz,
-               kMCConversion,
-               kMCElectron,
-               kMCEFromCFromB,
-               kMCEFromC,
-               kMCEFromB,
-               kMCZDecay,
-               kMCWDecay,
-               kMCMuon,
-               kMCPion,
-               kMCPi0,
-               kMCKaon,
-               kMCEta,
-               kMCProton,
-               kMCAntiProton,
-               kMCNeutron,
-               kMCAntiNeutron,
-               kMCUnknown,
-               kMCBadLabel };
+enum class ClusterOrigin : uint16_t {
+  kUnknown = 0,
+  kPhoton,
+  kPromptPhoton,
+  kDirectPromptPhoton,
+  kFragmentationPhoton,
+  kDecayPhoton,
+  kDecayPhotonPi0,
+  kDecayPhotonEta,
+  kMergedPi0,
+  kMergedEta,
+  kConvertedPhoton
+};
 
-bool CheckTagBit(int tag, int test)
+enum class ParticleOrigin : uint16_t {
+  kUnknown = 0,
+  kPromptPhoton,
+  kDirectPromptPhoton,
+  kFragmentationPhoton,
+  kDecayPhoton,
+  kDecayPhotonPi0,
+  kDecayPhotonEta,
+  kDecayPhotonOther,
+  kPi0
+};
+
+template <typename EnumType>
+bool CheckTagBit(uint16_t tag, EnumType test)
 {
-  if (tag < 0)
-    return false;
-  if (tag & (1 << test))
-    return true;
-  else
-    return false;
+  const uint16_t bit = static_cast<uint16_t>(test);
+  return (tag & static_cast<uint16_t>(1u << bit)) != 0;
 }
 
-void PrintMCTag(Int_t tag)
+void PrintMCTag(uint16_t tag)
 {
   INFO(Form(
-    "Tag %d: photon %d, conv %d, prompt %d, frag %d, isr %d, pi0 decay %d, eta decay %d, other decay %d, lost decay %d, in calo decay %d,  pi0 %d,  eta %d, electron %d, muon %d,pion %d, proton %d, neutron %d, kMCaon %d, a-proton %d, a-neutron %d, unk %d, bad %d",
+    "Tag %u: unknown %d, photon %d, prompt %d, direct prompt %d, frag %d, decay %d, pi0 decay %d, eta decay %d, merged pi0 %d, merged eta %d, conversion %d",
     tag,
-    CheckTagBit(tag, kMCPhoton),
-    CheckTagBit(tag, kMCConversion),
-    CheckTagBit(tag, kMCPrompt),
-    CheckTagBit(tag, kMCFragmentation),
-    CheckTagBit(tag, kMCISR),
-    CheckTagBit(tag, kMCPi0Decay),
-    CheckTagBit(tag, kMCEtaDecay),
-    CheckTagBit(tag, kMCOtherDecay),
-    CheckTagBit(tag, kMCDecayPairLost),
-    CheckTagBit(tag, kMCDecayPairInCalo),
-    CheckTagBit(tag, kMCPi0),
-    CheckTagBit(tag, kMCEta),
-    CheckTagBit(tag, kMCElectron),
-    CheckTagBit(tag, kMCMuon),
-    CheckTagBit(tag, kMCPion),
-    CheckTagBit(tag, kMCProton),
-    CheckTagBit(tag, kMCAntiNeutron),
-    CheckTagBit(tag, kMCKaon),
-    CheckTagBit(tag, kMCAntiProton),
-    CheckTagBit(tag, kMCAntiNeutron),
-    CheckTagBit(tag, kMCUnknown),
-    CheckTagBit(tag, kMCBadLabel)))
+    CheckTagBit(tag, ClusterOrigin::kUnknown),
+    CheckTagBit(tag, ClusterOrigin::kPhoton),
+    CheckTagBit(tag, ClusterOrigin::kPromptPhoton),
+    CheckTagBit(tag, ClusterOrigin::kDirectPromptPhoton),
+    CheckTagBit(tag, ClusterOrigin::kFragmentationPhoton),
+    CheckTagBit(tag, ClusterOrigin::kDecayPhoton),
+    CheckTagBit(tag, ClusterOrigin::kDecayPhotonPi0),
+    CheckTagBit(tag, ClusterOrigin::kDecayPhotonEta),
+    CheckTagBit(tag, ClusterOrigin::kMergedPi0),
+    CheckTagBit(tag, ClusterOrigin::kMergedEta),
+    CheckTagBit(tag, ClusterOrigin::kConvertedPhoton)))
 }

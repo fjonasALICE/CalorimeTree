@@ -7,4 +7,8 @@ source /cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.34.04/x86_64-ubuntu22.04-gcc11
 # python3 start.py --config RunConfigFlorian.yaml
 
 # python3 start.py --config RunConfigIsopp2023skimmed.yaml
-python3 start.py --config RunConfigIsopp2024skimmed.yaml
+
+
+
+# python3 start.py --config RunConfigIsopp2024skimmed.yaml
+python3 start.py --config RunConfigMCTesting.yaml

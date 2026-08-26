@@ -69,9 +69,9 @@ void createTree() {
       outputTree->Branch("mc_event_weight", &fBuffer_mc_event_weight);
       outputTree->Branch("mc_event_rho", &fBuffer_mc_event_rho);
       outputTree->Branch("mc_event_ismultipleassigned", &fBuffer_mc_event_ismultipleassigned);
-      outputTree->Branch("cluster_mc_data_origin", &fBuffer_cluster_mc_data_origin);
+      outputTree->Branch("cluster_mc_origin", &fBuffer_cluster_mc_origin);
       // TODO check why leading energy fraction is sometimes above one (is the amplitude the one from MC particle maybe?)
-      outputTree->Branch("cluster_mc_data_leadingenergyfraction", &fBuffer_cluster_mc_data_leadingenergyfraction);
+      outputTree->Branch("cluster_mc_leadingenergyfraction", &fBuffer_cluster_mc_leadingenergyfraction);
       outputTree->Branch("mcparticle_energy", &fBuffer_mcparticle_energy);
       outputTree->Branch("mcparticle_eta", &fBuffer_mcparticle_eta);
       outputTree->Branch("mcparticle_phi", &fBuffer_mcparticle_phi);
@@ -120,8 +120,8 @@ void clearBuffers(){
     fBuffer_cluster_data_match_dphi->clear();
     fBuffer_cluster_data_match_p->clear();
     if (isMC) {
-      fBuffer_cluster_mc_data_origin->clear();
-      fBuffer_cluster_mc_data_leadingenergyfraction->clear();
+      fBuffer_cluster_mc_origin->clear();
+      fBuffer_cluster_mc_leadingenergyfraction->clear();
       fBuffer_mcparticle_energy->clear();
       fBuffer_mcparticle_eta->clear();
       fBuffer_mcparticle_phi->clear();
@@ -337,8 +337,8 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
                 origin = (UShort_t)tMCGamma->GetBranch("fOrigin")->GetLeaf("fOrigin")->GetValue();
                 leadingEnergyFraction = (Float_t)tMCGamma->GetBranch("fLeadingEnergyFraction")->GetLeaf("fLeadingEnergyFraction")->GetValue();
               }
-              fBuffer_cluster_mc_data_origin->push_back(origin);
-              fBuffer_cluster_mc_data_leadingenergyfraction->push_back(leadingEnergyFraction);
+              fBuffer_cluster_mc_origin->push_back(origin);
+              fBuffer_cluster_mc_leadingenergyfraction->push_back(leadingEnergyFraction);
             }
         }
 

@@ -118,7 +118,8 @@ bool GammaGenCuts::PassedGammaGenCuts(GammaGen GammaGen)
   // Raise fatal if eta for MC is outside allowed range:
   if (TMath::Abs(GammaGen.Eta()) > RapidityMax)
   {
-    FATAL(Form("Generated photon found with |eta|>%f  |%f|>%f", RapidityMax, GammaGen.Eta(), RapidityMax))
+    // FATAL(Form("Generated photon found with |eta|>%f  |%f|>%f", RapidityMax, GammaGen.Eta(), RapidityMax))
+    return false;
   }
   // Check GammaGen acceptance
   if (!GammaGen.isInEMCalAcceptance(EMCalEtaPhiMinMax) && !GammaGen.isInDCalAcceptance(DCalEtaPhiMinMax, DCalHoleEtaPhiMinMax))
@@ -130,10 +131,11 @@ bool GammaGenCuts::PassedGammaGenCuts(GammaGen GammaGen)
 
 bool GammaGenCuts::isSignal(GammaGen GammaGen)
 {
-
-  if (CheckTagBit(GammaGen.MCTag, kMCPhoton))
+  if (CheckTagBit(GammaGen.MCTag, ParticleOrigin::kPromptPhoton) ||
+      CheckTagBit(GammaGen.MCTag, ParticleOrigin::kDirectPromptPhoton) ||
+      CheckTagBit(GammaGen.MCTag, ParticleOrigin::kFragmentationPhoton))
   {
-    if ((CheckTagBit(GammaGen.MCTag, kMCPrompt) || CheckTagBit(GammaGen.MCTag, kMCFragmentation)) && GammaGen.IsoChargedCorrected < pTisoCorrectedMax)
+    if (GammaGen.IsoChargedCorrected < pTisoCorrectedMax)
     {
       return true;
     }
@@ -441,9 +443,12 @@ bool IsoGammaCuts::isSignal(Cluster IsoGamma)
 {
   // Calculate generator level isolation:
   float pTisoGen = IsoGamma.TrueClusterIsoCharged / CalculateIsoCorrectionFactor(IsoGamma.Eta(), 0.8, 0.4) - IsoGamma.TrueClusterIsoBckPerp * TMath::Pi() * 0.4 * 0.4;
-  if (CheckTagBit(IsoGamma.MCTag, kMCPhoton))
+  if (CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kPhoton))
   {
-    if (CheckTagBit(IsoGamma.MCTag, kMCPrompt) || CheckTagBit(IsoGamma.MCTag, kMCFragmentation) && pTisoGen < pTisoCorrectedMax)
+    if ((CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kPromptPhoton) ||
+         CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kDirectPromptPhoton) ||
+         CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kFragmentationPhoton)) &&
+        pTisoGen < pTisoCorrectedMax)
     {
       return true;
     }
@@ -455,9 +460,12 @@ bool IsoGammaCuts::isSignalClusterLevelIso(Cluster IsoGamma) // For troubleshoot
 {
   // Calculate generator level isolation:
   float pTisoGen = IsoGamma.IsoCharged / CalculateIsoCorrectionFactor(IsoGamma.Eta(), 0.8, 0.4) - IsoGamma.IsoBckPerp * TMath::Pi() * 0.4 * 0.4;
-  if (CheckTagBit(IsoGamma.MCTag, kMCPhoton))
+  if (CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kPhoton))
   {
-    if (CheckTagBit(IsoGamma.MCTag, kMCPrompt) || CheckTagBit(IsoGamma.MCTag, kMCFragmentation) && pTisoGen < pTisoCorrectedMax)
+    if ((CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kPromptPhoton) ||
+         CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kDirectPromptPhoton) ||
+         CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kFragmentationPhoton)) &&
+        pTisoGen < pTisoCorrectedMax)
     {
       return true;
     }
@@ -591,6 +599,23 @@ void doJetCuts(std::vector<DLJet> &Jets, DLJetCuts JetCuts)
     if (!JetCuts.PassedCuts(*iter))
     {
       iter = Jets.erase(iter);
+    }
+    else
+    {
+      ++iter;
+    }
+  }
+}
+
+void doPLJetRadiusCuts(std::vector<PLJet> &PLJets, float R)
+{
+  std::vector<PLJet>::iterator iter;
+  for (iter = PLJets.begin(); iter != PLJets.end();)
+  {
+    // Assuming PLJet class has a member or method called Radius to access jet radius
+    if (fabs(iter->Radius - R) > 1e-3) // use small tolerance for floating point comparison
+    {
+      iter = PLJets.erase(iter);
     }
     else
     {

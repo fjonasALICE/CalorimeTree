@@ -109,3 +109,9 @@ LHC24_pass1_skimmed:
   label: "Run3"
   trainconfigs:
     Run3: Standard,JetRadius_R02,JetRadius_R03
+Run3MC_LHC26b9_GJMC:
+  isMC: true
+  path: /software/flo/CalorimeTree/tools/testingOutput
+  label: "Run3MC_LHC26b9_GJMC"
+  trainconfigs:
+    Run3: Standard,JetRadius_R02,JetRadius_R03

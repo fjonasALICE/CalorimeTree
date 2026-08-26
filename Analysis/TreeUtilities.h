@@ -199,10 +199,11 @@ public:
   // ###########################################
   // Members that will be matched to MC branches
   // ###########################################
+  // FJonas will do some major rewriting here to accomodate for Run3
 
   // ------------ Event branches ---------------
   float Event_RhoMC;
-  double Event_Weight;
+  float Event_Weight = 1.f;
   float Event_Xsection;
   unsigned short Event_Ntrials;
 
@@ -237,6 +238,28 @@ public:
   std::vector<float> *PLJet_Area = 0;
   std::vector<unsigned short> *PLJet_NPart = 0;
 
+  // Run 3 MC branches
+  std::vector<UShort_t> *MCCluster_Origin = 0;
+  std::vector<Float_t> *MCCluster_LeadingEnergyFraction = 0;
+  std::vector<Float_t> *MCParticle_Energy = 0;
+  std::vector<Float_t> *MCParticle_Eta = 0;
+  std::vector<Float_t> *MCParticle_Phi = 0;
+  std::vector<Float_t> *MCParticle_Pt = 0;
+  std::vector<UShort_t> *MCParticle_PdgCode = 0;
+  std::vector<Float_t> *MCParticle_MCIsolation = 0;
+  std::vector<UShort_t> *MCParticle_Origin = 0;
+
+  std::vector<float> *MCJet_Pt = 0;
+  std::vector<float> *MCJet_Eta = 0;
+  std::vector<float> *MCJet_Phi = 0;
+  std::vector<float> *MCJet_Radius = 0;
+  std::vector<float> *MCJet_Energy = 0;
+  std::vector<float> *MCJet_Mass = 0;
+  std::vector<float> *MCJet_Area = 0;
+  std::vector<float> *MCJet_PerpConeRho = 0;
+
+  std::vector<Int_t> *MCJet_MatchedJetIndexGeo = 0;
+  std::vector<Int_t> *MCJet_MatchedJetIndexPt = 0;
   TreeBuffer(TChain *tree, GlobalOptions optns);
   ~TreeBuffer() {};
 };
@@ -346,10 +369,6 @@ void TreeBuffer::ReadRun2TreeIntoBuffer(TChain *tree, GlobalOptions optns)
 
 void TreeBuffer::ReadRun3TreeIntoBuffer(TChain *tree, GlobalOptions optns)
 {
-  if (optns.isMC)
-  {
-    FATAL("The branches of run3 MC trees are not yet implemented. Please do so here!") // TODO: MC run3 tree branches
-  }
   tree->SetBranchAddress("event_multiplicity", &Event_Multiplicity);
   tree->SetBranchAddress("event_centrality", &Event_Centrality);
   tree->SetBranchAddress("event_rho", &Event_Rho);
@@ -394,6 +413,38 @@ void TreeBuffer::ReadRun3TreeIntoBuffer(TChain *tree, GlobalOptions optns)
     tree->SetBranchAddress("jetsubstr_data_ptleading",    &JetSubstr_PtLeading);
     tree->SetBranchAddress("jetsubstr_data_ptsubleading", &JetSubstr_PtSubLeading);
     tree->SetBranchAddress("jetsubstr_data_theta",        &JetSubstr_Theta);
+  }
+
+  if (optns.isMC) {
+    tree->SetBranchAddress("mc_event_weight", &Event_Weight);
+    tree->SetBranchAddress("mc_event_rho", &Event_RhoMC);
+    // TODO check if we will need the MC iso information
+    tree->SetBranchAddress("cluster_mc_origin", &MCCluster_Origin);
+    tree->SetBranchAddress("cluster_mc_leadingenergyfraction", &MCCluster_LeadingEnergyFraction);
+    tree->SetBranchAddress("mcparticle_energy", &MCParticle_Energy);
+    tree->SetBranchAddress("mcparticle_eta", &MCParticle_Eta);
+    tree->SetBranchAddress("mcparticle_phi", &MCParticle_Phi);
+    tree->SetBranchAddress("mcparticle_pt", &MCParticle_Pt);
+    tree->SetBranchAddress("mcparticle_pdgcode", &MCParticle_PdgCode);
+    tree->SetBranchAddress("mcparticle_mcisolation", &MCParticle_MCIsolation);
+    tree->SetBranchAddress("mcparticle_origin", &MCParticle_Origin);
+
+    // PL jet MC jet
+    // load mcjet_pt, mcjet_eta, mcjet_phi, mcjet_radius, mcjet_energy, mcjet_mass, mcjet_area, mcjet_perpconerho
+    tree->SetBranchAddress("mcjet_pt", &MCJet_Pt);
+    tree->SetBranchAddress("mcjet_eta", &MCJet_Eta);
+    tree->SetBranchAddress("mcjet_phi", &MCJet_Phi);
+    tree->SetBranchAddress("mcjet_radius", &MCJet_Radius);
+    tree->SetBranchAddress("mcjet_energy", &MCJet_Energy);
+    tree->SetBranchAddress("mcjet_mass", &MCJet_Mass);
+    tree->SetBranchAddress("mcjet_area", &MCJet_Area);
+    tree->SetBranchAddress("mcjet_perpconerho", &MCJet_PerpConeRho);
+    
+    // get geo and ptmatching info
+    tree->SetBranchAddress("jet_mc_data_matchedjetindexgeo", &MCJet_MatchedJetIndexGeo);
+    tree->SetBranchAddress("jet_mc_data_matchedjetindexpt", &MCJet_MatchedJetIndexPt);
+
+    // TODO add also matching
   }
 }
 

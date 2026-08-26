@@ -718,34 +718,39 @@ void fillHistograms(std::vector<DLJet> obj, Event evt, TDirectory *dir, TDirecto
   }
 }
 
-void fillHistograms(std::vector<PLJet> obj, TDirectory *dir, TDirectory *QAdir, float eventWeight, GlobalOptions optns)
+void fillHistograms(std::vector<PLJet> PLJets, std::vector<DLJet> DLJets, TDirectory *dir, TDirectory *QAdir, float eventWeight, GlobalOptions optns)
 {
-  for (unsigned long i = 0; i < obj.size(); i++)
+  for (unsigned long i = 0; i < PLJets.size(); i++)
   {
-    ((TH1F *)dir->FindObject("hPLJetPt"))->Fill(obj.at(i).Pt(), eventWeight);
-    if (obj.at(i).ClosestDLJet != nullptr)
+    ((TH1F *)dir->FindObject("hPLJetPt"))->Fill(PLJets.at(i).Pt(), eventWeight);
+  }
+
+  // matching (but seen from detector level jets point of view)
+  for (unsigned long i = 0; i < DLJets.size(); i++)
+  {
+    if (DLJets.at(i).MatchedPLJet != nullptr)
     {
-      ((TH2F *)dir->FindObject("hDLJetPtVsPLJetPt"))->Fill(obj.at(i).ClosestDLJet->Pt(), obj.at(i).Pt(), eventWeight);
-      ((TH2F *)dir->FindObject("hDLSubPLDivPLJetPtVsPLJetPt"))->Fill((obj.at(i).ClosestDLJet->Pt() - obj.at(i).Pt()) / obj.at(i).Pt(), obj.at(i).Pt(), eventWeight);
+      ((TH2F *)dir->FindObject("hDLJetPtVsPLJetPt"))->Fill(DLJets.at(i).MatchedPLJet->Pt(), DLJets.at(i).Pt(), eventWeight);
+      ((TH2F *)dir->FindObject("hDLSubPLDivPLJetPtVsPLJetPt"))->Fill((DLJets.at(i).MatchedPLJet->Pt() - DLJets.at(i).Pt()) / DLJets.at(i).Pt(), DLJets.at(i).Pt(), eventWeight);
     }
   }
   if (optns.doQA)
   {
-    ((TH1F *)QAdir->FindObject("hNPLJets"))->Fill(obj.size(), eventWeight);
-    for (unsigned long i = 0; i < obj.size(); i++)
+    ((TH1F *)QAdir->FindObject("hNPLJets"))->Fill(PLJets.size(), eventWeight);
+    for (unsigned long i = 0; i < PLJets.size(); i++)
     {
-      ((TH1F *)QAdir->FindObject("hPLJetPx"))->Fill(obj.at(i).Px(), eventWeight);
-      ((TH1F *)QAdir->FindObject("hPLJetPy"))->Fill(obj.at(i).Py(), eventWeight);
-      ((TH1F *)QAdir->FindObject("hPLJetPz"))->Fill(obj.at(i).Pz(), eventWeight);
-      ((TH1F *)QAdir->FindObject("hPLJetArea"))->Fill(obj.at(i).Area, eventWeight);
-      ((TH1F *)QAdir->FindObject("hPLJetNPart"))->Fill(obj.at(i).NPart, eventWeight);
-      ((TH2F *)QAdir->FindObject("hPLJetEtaPhi"))->Fill(obj.at(i).Eta(), obj.at(i).Phi(), eventWeight);
-      if (obj.at(i).ClosestDLJet != nullptr)
-      {
-        ((TH2F *)QAdir->FindObject("hDLJetPVsPLJetP"))->Fill(obj.at(i).ClosestDLJet->P(), obj.at(i).P(), eventWeight);
-        ((TH2F *)QAdir->FindObject("hDLJetPxVsPLJetPx"))->Fill(fabs(obj.at(i).ClosestDLJet->Px()), fabs(obj.at(i).Px()), eventWeight);
-        ((TH2F *)QAdir->FindObject("hDLJetPyVsPLJetPy"))->Fill(fabs(obj.at(i).ClosestDLJet->Py()), fabs(obj.at(i).Py()), eventWeight);
-      }
+      ((TH1F *)QAdir->FindObject("hPLJetPx"))->Fill(PLJets.at(i).Px(), eventWeight);
+      ((TH1F *)QAdir->FindObject("hPLJetPy"))->Fill(PLJets.at(i).Py(), eventWeight);
+      ((TH1F *)QAdir->FindObject("hPLJetPz"))->Fill(PLJets.at(i).Pz(), eventWeight);
+      ((TH1F *)QAdir->FindObject("hPLJetArea"))->Fill(PLJets.at(i).Area, eventWeight);
+      ((TH1F *)QAdir->FindObject("hPLJetNPart"))->Fill(PLJets.at(i).NPart, eventWeight);
+      ((TH2F *)QAdir->FindObject("hPLJetEtaPhi"))->Fill(PLJets.at(i).Eta(), PLJets.at(i).Phi(), eventWeight);
+      // if (PLJets.at(i).ClosestDLJet != nullptr)
+      // {
+      //   ((TH2F *)QAdir->FindObject("hDLJetPVsPLJetP"))->Fill(PLJets.at(i).ClosestDLJet->P(), PLJets.at(i).P(), eventWeight);
+      //   ((TH2F *)QAdir->FindObject("hDLJetPxVsPLJetPx"))->Fill(fabs(PLJets.at(i).ClosestDLJet->Px()), fabs(PLJets.at(i).Px()), eventWeight);
+      //   ((TH2F *)QAdir->FindObject("hDLJetPyVsPLJetPy"))->Fill(fabs(PLJets.at(i).ClosestDLJet->Py()), fabs(PLJets.at(i).Py()), eventWeight);
+      // }
     }
   }
 }

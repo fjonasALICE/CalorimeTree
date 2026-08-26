@@ -11,8 +11,8 @@ Standard:
 
   # Acceptance cuts
   gamma_Acceptance: EMC
-  # gamma_ClusterDefinition: 10 # V3
-  gamma_ClusterDefinition: 0 #kV3NoSplit
+  gamma_ClusterDefinition: 10 # V3
+  # gamma_ClusterDefinition: 0 #kV3NoSplit
 
   #Cluster energy
   gamma_min_E: 10. # adjust to be above threshold

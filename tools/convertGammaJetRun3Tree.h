@@ -56,8 +56,8 @@ std::vector<Float_t> *fBuffer_cluster_data_perpconerho;
 std::vector<Float_t> *fBuffer_cluster_data_match_deta;
 std::vector<Float_t> *fBuffer_cluster_data_match_dphi;
 std::vector<Float_t> *fBuffer_cluster_data_match_p;
-std::vector<UShort_t> *fBuffer_cluster_mc_data_origin;
-std::vector<Float_t> *fBuffer_cluster_mc_data_leadingenergyfraction;
+std::vector<UShort_t> *fBuffer_cluster_mc_origin;
+std::vector<Float_t> *fBuffer_cluster_mc_leadingenergyfraction;
 
 // mc particles (gen level)
 std::vector<Float_t> *fBuffer_mcparticle_energy;

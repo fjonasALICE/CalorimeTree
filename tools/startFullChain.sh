@@ -1,7 +1,10 @@
 #!/bin/bash
-folder=JE_pp_AO2D
-outputname=JE_LHC24_skimmed
-outputTreeName=0002_LHC24_pass1_skimmed_RhoSparse
+source /software/centralsoft/spack/share/spack/setup-env.sh
+spack load root
+source venv/bin/activate
+folder=JE_pp_AO2D_MC
+outputname=JE_LHC26b9_GJMC
+outputTreeName=0001_LHC26b9_GJMC
 # python3 downloadHyperloop.py --inputfilelist=inputfiles.txt --outputfolder=/alf/data/calorimetrees/je_derived_data/${outputname} --filename=AO2D.root,AnalysisResults.root --nThreads=7
 
 # optional, download trees directlz

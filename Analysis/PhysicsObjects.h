@@ -147,6 +147,10 @@ Event::Event(TreeBuffer tree, GlobalOptions optns)
     Selection = tree.Event_Selection;
     Alias = tree.Event_Alias;
     Occupancy = tree.Event_Occupancy;
+    if (optns.isMC)
+    {
+      weight = tree.Event_Weight;
+    }
     break;
   case kBerkeleyTree:
   default:
@@ -184,7 +188,7 @@ public:
   float IsoCharged = 0;
   float IsoBckPerp = 0;
   float IsoChargedCorrected = 0;
-  int MCTag;
+  uint16_t MCTag = 0;
   bool isInEMCalAcceptance(float EMCalEtaPhiMinMax[2][2]);
   bool isInDCalAcceptance(float DCalEtaPhiMinMax[2][2], float DCalHoleEtaPhiMinMax[2][2]);
 };
@@ -235,21 +239,21 @@ public:
   float IsoCharged = 0;
   float IsoChargedCorrected = 0;
   float IsoBckPerp = 0;
-  float TrueClusterIsoCharged = 0;
-  float TrueClusterIsoBckPerp = 0;
   TrackMatchedToIsoGamma MatchedTrack;
   float DistanceToBadChannel = 1;
   float NLM = 0;
   float EventWeight = 1;
 
-  // implement
-
-  int MCTag;
+  // MC properties Run 3
+  float TrueClusterIsoCharged = 0;
+  float TrueClusterIsoBckPerp = 0;
+  uint16_t MCTag = 0;
+  float MCClusterLeadingEnergyFraction = 0;
 };
 
 bool Cluster::isPhoton()
 {
-  if (CheckTagBit(MCTag, kMCPhoton))
+  if (CheckTagBit(MCTag, ClusterOrigin::kPhoton))
   {
     return true;
   }
@@ -258,9 +262,9 @@ bool Cluster::isPhoton()
 
 bool Cluster::isGammaFromPion()
 {
-  if (CheckTagBit(MCTag, kMCPhoton))
+  if (CheckTagBit(MCTag, ClusterOrigin::kPhoton))
   {
-    if (CheckTagBit(MCTag, kMCPi0Decay))
+    if (CheckTagBit(MCTag, ClusterOrigin::kDecayPhotonPi0) || CheckTagBit(MCTag, ClusterOrigin::kMergedPi0))
     {
       return true;
     }
@@ -270,9 +274,9 @@ bool Cluster::isGammaFromPion()
 
 bool Cluster::isGammaFromEta()
 {
-  if (CheckTagBit(MCTag, kMCPhoton))
+  if (CheckTagBit(MCTag, ClusterOrigin::kPhoton))
   {
-    if (CheckTagBit(MCTag, kMCEtaDecay))
+    if (CheckTagBit(MCTag, ClusterOrigin::kDecayPhotonEta) || CheckTagBit(MCTag, ClusterOrigin::kMergedEta))
     {
       return true;
     }
@@ -282,7 +286,7 @@ bool Cluster::isGammaFromEta()
 
 bool Cluster::isPion()
 {
-  if (CheckTagBit(MCTag, kMCPion))
+  if (CheckTagBit(MCTag, ClusterOrigin::kMergedPi0))
   {
     return true;
   }
@@ -308,30 +312,43 @@ bool Cluster::isInDCalAcceptance(float DCalEtaPhiMinMax[2][2], float DCalHoleEta
 
 void saveGenPhotonsFromEventInVector(TreeBuffer tree, std::vector<GammaGen> &GammaGens, GlobalOptions optns)
 {
-  for (int iGammaGen = 0; iGammaGen < (int)tree.GenPhoton_Px->size(); iGammaGen++)
+  if (optns.TreeFormat == kRun2Tree)
   {
-    if (optns.TreeFormat == kRun2Tree)
+    for (int iGammaGen = 0; iGammaGen < (int)tree.GenPhoton_Px->size(); iGammaGen++)
     {
       GammaGen gammaGen(PtFromPxPy(tree.GenPhoton_Px->at(iGammaGen), tree.GenPhoton_Py->at(iGammaGen)), EtaFromPxPyPz(tree.GenPhoton_Px->at(iGammaGen), tree.GenPhoton_Py->at(iGammaGen), tree.GenPhoton_Pz->at(iGammaGen)), PhiFromPxPy(tree.GenPhoton_Px->at(iGammaGen), tree.GenPhoton_Py->at(iGammaGen)));
       gammaGen.E = tree.GenPhoton_E->at(iGammaGen);
       gammaGen.IsoCharged = tree.GenPhoton_IsoCharged3->at(iGammaGen);
       gammaGen.IsoBckPerp = tree.GenPhoton_IsoBckPerp->at(iGammaGen);
-      gammaGen.MCTag = tree.GenPhoton_MCTag->at(iGammaGen);
+      gammaGen.MCTag = static_cast<uint16_t>(tree.GenPhoton_MCTag->at(iGammaGen));
       GammaGens.push_back(gammaGen);
     }
-    else if (optns.TreeFormat == kRun3Tree)
+  }
+  else if (optns.TreeFormat == kRun3Tree)
+  {
+    if (!tree.MCParticle_Energy || !tree.MCParticle_Eta || !tree.MCParticle_Phi || !tree.MCParticle_Pt || !tree.MCParticle_PdgCode || !tree.MCParticle_Origin || !tree.MCParticle_MCIsolation)
     {
-      GammaGen gammaGen(0, 0, 0);
-      // gammaGen.E = tree.GenPhoton_E->at(iGammaGen);
-      // gammaGen.IsoCharged = tree.GenPhoton_IsoCharged3->at(iGammaGen);
-      // gammaGen.IsoBckPerp = tree.GenPhoton_IsoBckPerp->at(iGammaGen);
-      // gammaGen.MCTag = tree.GenPhoton_MCTag->at(iGammaGen);
+      return;
+    }
+
+    for (int iParticle = 0; iParticle < (int)tree.MCParticle_Pt->size(); iParticle++)
+    {
+      // Note: while this is called GammaGen, it can also be a pi0 !
+      if (tree.MCParticle_PdgCode->at(iParticle) != 22 && tree.MCParticle_PdgCode->at(iParticle) != 111)
+      {
+        continue;
+      }
+      GammaGen gammaGen(tree.MCParticle_Pt->at(iParticle), tree.MCParticle_Eta->at(iParticle), tree.MCParticle_Phi->at(iParticle));
+      gammaGen.E = tree.MCParticle_Energy->at(iParticle);
+      gammaGen.IsoCharged = tree.MCParticle_MCIsolation ? tree.MCParticle_MCIsolation->at(iParticle) : 0.f;
+      gammaGen.IsoBckPerp = 0.f; // TODO
+      gammaGen.MCTag = tree.MCParticle_Origin->at(iParticle);
       GammaGens.push_back(gammaGen);
     }
-    else
-    {
-      FATAL(Form("Unknown treeFormat %d", optns.TreeFormat))
-    }
+  }
+  else
+  {
+    FATAL(Form("Unknown treeFormat %d", optns.TreeFormat))
   }
 }
 
@@ -339,7 +356,7 @@ void saveClustersFromEventInVector(TreeBuffer tree, std::vector<Cluster> &IsoGam
 {
   for (int iCluster = 0; iCluster < (int)tree.Cluster_E->size(); iCluster++)
   {
-    if (optns.TreeFormat == kRun2Tree)
+    if (optns.TreeFormat == kRun2Tree) // outdated!!!
     {
       Cluster isoGamma(PtFromPxPy(tree.Cluster_Px->at(iCluster), tree.Cluster_Py->at(iCluster)), EtaFromPxPyPz(tree.Cluster_Px->at(iCluster), tree.Cluster_Py->at(iCluster), tree.Cluster_Pz->at(iCluster)), PhiFromPxPy(tree.Cluster_Px->at(iCluster), tree.Cluster_Py->at(iCluster)));
       isoGamma.EBeforeNL = tree.Cluster_E->at(iCluster);
@@ -360,7 +377,7 @@ void saveClustersFromEventInVector(TreeBuffer tree, std::vector<Cluster> &IsoGam
 
       if (optns.isMC)
       {
-        isoGamma.MCTag = tree.TrueCluster_MCTag->at(iCluster);
+        isoGamma.MCTag = static_cast<uint16_t>(tree.TrueCluster_MCTag->at(iCluster));
         isoGamma.EventWeight = tree.Event_Weight;
         isoGamma.TrueClusterIsoCharged = tree.TrueCluster_IsoCharged3->at(iCluster);
         isoGamma.TrueClusterIsoBckPerp = tree.TrueCluster_IsoBckPerp->at(iCluster);
@@ -386,7 +403,12 @@ void saveClustersFromEventInVector(TreeBuffer tree, std::vector<Cluster> &IsoGam
       isoGamma.NLM = tree.Cluster_NLM->at(iCluster);
       if (optns.isMC)
       {
-        FATAL("MC information for run3 clusters is not yet implemented!")
+        // Note in the Run 3 implementation I decided that there is no way
+        // to link the cluster to the MC particle that produced it. Instead, we only 
+        // store the origin of the cluster
+        isoGamma.MCTag = tree.MCCluster_Origin->at(iCluster);
+        isoGamma.EventWeight = tree.Event_Weight;
+        isoGamma.MCClusterLeadingEnergyFraction = tree.MCCluster_LeadingEnergyFraction->at(iCluster);
       }
 
       IsoGammas.push_back(isoGamma);
@@ -453,6 +475,8 @@ bool Jet::isInJetAcceptance(float JetEtaPhiMinMax[2][2])
   return (Eta() < JetEtaPhiMinMax[0][1] && Eta() > JetEtaPhiMinMax[0][0] && Phi() > JetEtaPhiMinMax[1][0] && Phi() < JetEtaPhiMinMax[1][1]);
 }
 
+class PLJet;
+
 class DLJet : public Jet
 {
 public:
@@ -461,6 +485,7 @@ public:
   float LeadingTrackPt = 0;
   float PerpConeRho = 0;
   bool isInJetAcceptance(float JetEtaPhiMinMax[2][2]);
+  PLJet *MatchedPLJet = nullptr;
 };
 
 void saveJetsFromEventInVector(TreeBuffer tree, std::vector<DLJet> &Jets, GlobalOptions optns, float R)
@@ -535,74 +560,85 @@ public:
   using PhysicsObject::PhysicsObject;
   ~PLJet() {};
   float Area = 0;
-  unsigned short NPart = 0;
+  unsigned short NPart = 0; // not currently available for Run 2
+  float Radius = 0;
   Jet *ClosestDLJet = nullptr;
 };
 
-void savePLJetsFromEventInVector(TreeBuffer tree, std::vector<PLJet> &PLJets, GlobalOptions optns)
+void savePLJetsFromEventInVector(TreeBuffer tree, std::vector<PLJet> &PLJets, GlobalOptions optns, float R)
 {
-  for (int iJet = 0; iJet < (int)tree.PLJet_Px->size(); iJet++)
+  if (optns.TreeFormat == kRun2Tree)
   {
-    if (optns.TreeFormat == kRun2Tree)
+    for (int iJet = 0; iJet < (int)tree.PLJet_Px->size(); iJet++)
     {
-      float px = tree.PLJet_Px->at(iJet);
-      float py = tree.PLJet_Py->at(iJet);
-      float pz = tree.PLJet_Pz->at(iJet);
-      PLJet jet(PtFromPxPy(px, py), EtaFromPxPyPz(px, py, pz), PhiFromPxPy(px, py));
-      jet.Area = tree.PLJet_Area->at(iJet);
-      jet.NPart = tree.PLJet_NPart->at(iJet);
+        float px = tree.PLJet_Px->at(iJet);
+        float py = tree.PLJet_Py->at(iJet);
+        float pz = tree.PLJet_Pz->at(iJet);
+        PLJet jet(PtFromPxPy(px, py), EtaFromPxPyPz(px, py, pz), PhiFromPxPy(px, py));
+        jet.Area = tree.PLJet_Area->at(iJet);
+        jet.NPart = tree.PLJet_NPart->at(iJet);
+        PLJets.push_back(jet);
+      }  
+  } else if (optns.TreeFormat == kRun3Tree)
+  {
+    for (int iJet = 0; iJet < (int)tree.MCJet_Pt->size(); iJet++)
+    {
+      PLJet jet(tree.MCJet_Pt->at(iJet), tree.MCJet_Eta->at(iJet), tree.MCJet_Phi->at(iJet));
+      jet.Area = tree.MCJet_Area->at(iJet);
+      jet.Radius = tree.MCJet_Radius->at(iJet);
       PLJets.push_back(jet);
-      break;
     }
-    else if (optns.TreeFormat == kRun3Tree)
-    {
-      // PLJet jet(tree.PLJet_Pt->at(iJet), tree.PLJet_Eta->at(iJet), tree.PLJet_Phi->at(iJet));
-      // jet.Area = tree.PLJet_Area->at(iJet);
-      // jet.NPart = tree.PLJet_NPart->at(iJet);
-      // PLJets.push_back(jet);
-    }
-    else
-    {
-      FATAL(Form("Unknown treeFormat %d", optns.TreeFormat))
-    }
+  }
+  else
+  {
+    FATAL(Form("Unknown treeFormat %d", optns.TreeFormat))
   }
 }
 
-template <typename JT1, typename JT2>
-short int getClosestJetNumber(JT1 Jet, std::vector<JT2> JetGroup, float R)
-{
-  float angleBetweenClosestJets = TMath::Pi();
-  int closestJetNumber = -1;
-  for (int iJetFromGroup = 0; iJetFromGroup < (int)JetGroup.size(); iJetFromGroup++)
-  {
-    float angleBetweenJets = calculateRelativisticAngleBetweenPhysicsObjects(Jet, JetGroup.at(iJetFromGroup));
-    if (angleBetweenJets < angleBetweenClosestJets)
-    {
-      angleBetweenClosestJets = angleBetweenJets;
-      closestJetNumber = iJetFromGroup;
-    }
-  }
 
-  if (angleBetweenClosestJets > 2 * R) // If the distance is larger than 2xR, then no match can be made
-    return -1;
-  return closestJetNumber;
-}
 
-void mapPLtoDLjets(std::vector<DLJet> &DLJets, std::vector<PLJet> &PLJets, float R)
+void mapPLtoDLjets(TreeBuffer tree,std::vector<DLJet> &DLJets, std::vector<PLJet> &PLJets, float R)
 {
-  std::vector<short int> closestPLJetFromDLJetNumber;
-  std::vector<short int> closestDLJetFromPLJetNumber;
-  for (int iDLJet = 0; iDLJet < (int)DLJets.size(); iDLJet++)
-    closestPLJetFromDLJetNumber.push_back(getClosestJetNumber(DLJets.at(iDLJet), PLJets, R));
-  for (int iPLJet = 0; iPLJet < (int)PLJets.size(); iPLJet++)
-  {
-    closestDLJetFromPLJetNumber.push_back(getClosestJetNumber(PLJets.at(iPLJet), DLJets, R));
-    if (closestDLJetFromPLJetNumber.at(iPLJet) == -1) // No DL jet was found for this PL jet
-      continue;
-    if (closestPLJetFromDLJetNumber.at(closestDLJetFromPLJetNumber.at(iPLJet)) == iPLJet)
-    {
-      PLJets.at(iPLJet).ClosestDLJet = &DLJets.at(closestDLJetFromPLJetNumber.at(iPLJet));
-    }
+  // std::vector<short int> closestPLJetFromDLJetNumber;
+  // std::vector<short int> closestDLJetFromPLJetNumber;
+  // for (int iDLJet = 0; iDLJet < (int)DLJets.size(); iDLJet++)
+  //   closestPLJetFromDLJetNumber.push_back(getClosestJetNumber(DLJets.at(iDLJet), PLJets, R));
+  // for (int iPLJet = 0; iPLJet < (int)PLJets.size(); iPLJet++)
+  // {
+  //   closestDLJetFromPLJetNumber.push_back(getClosestJetNumber(PLJets.at(iPLJet), DLJets, R));
+  //   if (closestDLJetFromPLJetNumber.at(iPLJet) == -1) // No DL jet was found for this PL jet
+  //     continue;
+  //   if (closestPLJetFromDLJetNumber.at(closestDLJetFromPLJetNumber.at(iPLJet)) == iPLJet)
+  //   {
+  //     PLJets.at(iPLJet).ClosestDLJet = &DLJets.at(closestDLJetFromPLJetNumber.at(iPLJet));
+  //   }
+  // }
+
+  // loop over DL jets and find the matched PL jet
+  for (int iDLJet = 0; iDLJet < (int)DLJets.size(); iDLJet++){
+     // to get the geometric matched info, pull the index from the tree.MCJet_MatchedJetIndexGeo vector
+     if (!tree.MCJet_MatchedJetIndexGeo)
+     {
+       FATAL(Form("PL<->DL matching crash diagnostics: MCJet_MatchedJetIndexGeo is null (iDLJet=%d, DLJets=%lu, PLJets=%lu)",
+                  iDLJet, DLJets.size(), PLJets.size()))
+     }
+     if (iDLJet >= (int)tree.MCJet_MatchedJetIndexGeo->size())
+     {
+       FATAL(Form("PL<->DL matching crash diagnostics: iDLJet=%d out of range for matched-index vector size=%lu (DLJets=%lu, PLJets=%lu)",
+                  iDLJet, tree.MCJet_MatchedJetIndexGeo->size(), DLJets.size(), PLJets.size()))
+     }
+     int matchedJetIndexGeo = tree.MCJet_MatchedJetIndexGeo->at(iDLJet);
+     if (matchedJetIndexGeo == -1) // No matched PL jet was found for this DL jet
+       continue;
+     if (matchedJetIndexGeo < 0 || matchedJetIndexGeo >= (int)PLJets.size())
+     {
+       FATAL(Form("PL<->DL matching crash diagnostics: matchedJetIndexGeo=%d invalid for PLJets size=%lu (iDLJet=%d, matchedVecSize=%lu, DLJets=%lu)",
+                  matchedJetIndexGeo, PLJets.size(), iDLJet, tree.MCJet_MatchedJetIndexGeo->size(), DLJets.size()))
+     }
+     // set tha match of that DL jet (this is other way around compared to how things were in run2 tree)
+     DLJets.at(iDLJet).MatchedPLJet = &PLJets.at(matchedJetIndexGeo);
+     
+
   }
 }
 

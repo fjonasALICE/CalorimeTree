@@ -164,10 +164,11 @@ void makeHistosFromTree(TString AnalysisDirectory, int jobId = 0, TString config
       fillHistograms(DLJets, event, hDirJets, hQADirJets, event.weight, optns);
       if (optns.isMC)
       {
-        savePLJetsFromEventInVector(tree, PLJets, optns);
-        mapPLtoDLjets(DLJets, PLJets, dljetCuts.R);
-        // TODO: Do I need PL jet cuts?
-        fillHistograms(PLJets, hDirJets, hQADirJets, event.weight, optns);
+        savePLJetsFromEventInVector(tree, PLJets, optns,dljetCuts.R);
+        mapPLtoDLjets(tree, DLJets, PLJets, dljetCuts.R);
+        // the radius cut can only be applied after the mapping, otherwise indeces are wrong
+        doPLJetRadiusCuts(PLJets, dljetCuts.R);
+        fillHistograms(PLJets, DLJets, hDirJets, hQADirJets, event.weight, optns);
       }
     }
 
@@ -271,7 +272,9 @@ void makeHistosFromTree(TString AnalysisDirectory, int jobId = 0, TString config
       // TODO: CorrelationCuts
       fillHistograms(mPi0JetPairs, hDirmPi0JetCorrelations, hQADirmPi0JetCorrelations, event.weight, optns);
     }
+    // TODO: we should add here somehow QA for the back-to-back jets ONLY
 
+    // Correlations for the exclusive analysis case
     // ##################### Trigger Photon - Jet Correlations #####################
     // This is done for the exclusive selection with only one trigger particle per event
     if(exclusiveTriggerPhotonSelection.doExclusiveSelections){

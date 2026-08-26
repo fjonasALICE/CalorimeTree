@@ -350,7 +350,11 @@ def distribute_files(analysisdirectory, inputdatapath, trainconfig, num_output_f
         delete_existing_grouped_files(analysisdirectory)
     else:
         log.info(f"Files in {analysisdirectory} do not need to be redistributed")
-        return
+        grouped_files = [
+            f for f in os.listdir(analysisdirectory)
+            if re.fullmatch(r'InputFiles_group_\d+\.txt', f)
+        ]
+        return len(grouped_files)
 
     input_file=inputdatapath + '/InputFiles_GammaIsoTree_' + trainconfig + '.txt'
 
@@ -374,6 +378,9 @@ def distribute_files(analysisdirectory, inputdatapath, trainconfig, num_output_f
     
     # Create list of pairs (main file, histos file or None)
     file_groups = [(main_file, histos_file) for main_file, histos_file in file_dict.values() if main_file]
+    if len(file_groups) == 0:
+        log.warning(f"No input file groups found in {input_file}.")
+        return 0
     
     if len(file_groups) < num_output_files:
         log.warning(f"Warning: Number of input file groups ({len(file_groups)}) is less than the number of requested output files ({num_output_files}). Creating {len(file_groups)} output files instead.")
@@ -389,6 +396,7 @@ def distribute_files(analysisdirectory, inputdatapath, trainconfig, num_output_f
                 f.write(f"{path}\n")
     
     log.info(f"Distributed paths into {num_output_files} files in the directory: {analysisdirectory}")
+    return num_output_files
 
 def compile_makeHistosFromTree():
     command = 'root -q -b -x ./Analysis/makeHistosFromTree.C+\(\\"\\"\,\-1\)'
@@ -542,14 +550,15 @@ def main():
         log.info("Compiling plotPurity.C...")
         compile_plotPurity()
 
-    nSplit = analysis_config.get('nParallelJobsPerVar', 1)
-    log.info(f"Running {nSplit} parallel jobs per variation.")
+    requested_nsplit = analysis_config.get('nParallelJobsPerVar', 1)
+    log.info(f"Requested up to {requested_nsplit} parallel jobs per variation.")
 
      # Clear all existing log files
     clear_logs()
 
     # Keep track of processed MC productions to ensure distribute_files runs only once per MC production
     processed_settings = set()
+    split_per_setting = {}
     jobs = []
 
     for dataset, settings in analysis_config.items():
@@ -566,8 +575,15 @@ def main():
                     log.warning(f"No path specified for dataset {dataset}. Skipping.")
                     continue
                 check_and_create_folder(f'{trainconfigdir}/InputFiles')
-                distribute_files(trainconfigdir, inputdatapath, trainconfig, nSplit)
+                effective_nsplit = distribute_files(trainconfigdir, inputdatapath, trainconfig, requested_nsplit)
+                if effective_nsplit < 1:
+                    log.warning(f"No input files found for {dataset}/{trainconfig}. Skipping all cuts for this trainconfig.")
+                    continue
+                split_per_setting[(dataset, trainconfig)] = effective_nsplit
                 processed_settings.add((dataset, trainconfig))
+            effective_nsplit = split_per_setting.get((dataset, trainconfig))
+            if not effective_nsplit:
+                continue
             
             if cut == 'disabled':
                 continue
@@ -577,7 +593,7 @@ def main():
             elif cut == 'full':
                 for cut_name in cuts_config.keys():
                     check_and_create_folder(f'{trainconfigdir}/{cut_name}')
-                    jobs.append((dataset, trainconfig, cut_name, nSplit))
+                    jobs.append((dataset, trainconfig, cut_name, effective_nsplit))
             else:
                 # split string comma separated to extract multiple cuts
                 try:
@@ -617,7 +633,7 @@ def main():
                                 continue  
                     if foundCut:
                         check_and_create_folder(f'{trainconfigdir}/{cut_name}')
-                        jobs.append((dataset, trainconfig, cut_name, nSplit))
+                        jobs.append((dataset, trainconfig, cut_name, effective_nsplit))
     runOptions = { 'doMakeHistos': doMakeHistos, 'doIsoGamma': doIsoGamma, 'doJets': doJets, 'doGGPi0': doGGPi0, 'domPi0': domPi0, 'doSubstructure': doSubstructure, 'doPlotting': doPlotting, 'doAnalysisExclGammaJet': doAnalysisExclGammaJet, 'doPlottingExclGammaJet': doPlottingExclGammaJet, 'doPurity': doPurity, 'doPlottingPurity': doPlottingPurity, 'nodelist': args.nodelist, 'configPath': args.config }
     run_multiple_macros(jobs,runOptions)
 
