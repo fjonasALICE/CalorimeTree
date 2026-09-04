@@ -189,6 +189,7 @@ public:
   float IsoBckPerp = 0;
   float IsoChargedCorrected = 0;
   uint16_t MCTag = 0;
+  int PdgCode = 0;
   bool isInEMCalAcceptance(float EMCalEtaPhiMinMax[2][2]);
   bool isInDCalAcceptance(float DCalEtaPhiMinMax[2][2], float DCalHoleEtaPhiMinMax[2][2]);
 };
@@ -249,6 +250,11 @@ public:
   float TrueClusterIsoBckPerp = 0;
   uint16_t MCTag = 0;
   float MCClusterLeadingEnergyFraction = 0;
+  float MCClusterEta = -1;
+  float MCClusterPhi = -1;
+  float MCClusterEnergy = -1;
+  float MCClusterPt = -1;
+  float MCClusterIso = -1;
 };
 
 bool Cluster::isPhoton()
@@ -321,6 +327,7 @@ void saveGenPhotonsFromEventInVector(TreeBuffer tree, std::vector<GammaGen> &Gam
       gammaGen.IsoCharged = tree.GenPhoton_IsoCharged3->at(iGammaGen);
       gammaGen.IsoBckPerp = tree.GenPhoton_IsoBckPerp->at(iGammaGen);
       gammaGen.MCTag = static_cast<uint16_t>(tree.GenPhoton_MCTag->at(iGammaGen));
+      gammaGen.PdgCode = 22;
       GammaGens.push_back(gammaGen);
     }
   }
@@ -343,6 +350,7 @@ void saveGenPhotonsFromEventInVector(TreeBuffer tree, std::vector<GammaGen> &Gam
       gammaGen.IsoCharged = tree.MCParticle_MCIsolation ? tree.MCParticle_MCIsolation->at(iParticle) : 0.f;
       gammaGen.IsoBckPerp = 0.f; // TODO
       gammaGen.MCTag = tree.MCParticle_Origin->at(iParticle);
+      gammaGen.PdgCode = tree.MCParticle_PdgCode->at(iParticle);
       GammaGens.push_back(gammaGen);
     }
   }
@@ -409,6 +417,11 @@ void saveClustersFromEventInVector(TreeBuffer tree, std::vector<Cluster> &IsoGam
         isoGamma.MCTag = tree.MCCluster_Origin->at(iCluster);
         isoGamma.EventWeight = tree.Event_Weight;
         isoGamma.MCClusterLeadingEnergyFraction = tree.MCCluster_LeadingEnergyFraction->at(iCluster);
+        isoGamma.MCClusterEta = tree.MCCluster_Eta ? tree.MCCluster_Eta->at(iCluster) : -1.f;
+        isoGamma.MCClusterPhi = tree.MCCluster_Phi ? tree.MCCluster_Phi->at(iCluster) : -1.f;
+        isoGamma.MCClusterEnergy = tree.MCCluster_Energy ? tree.MCCluster_Energy->at(iCluster) : -1.f;
+        isoGamma.MCClusterPt = tree.MCCluster_Pt ? tree.MCCluster_Pt->at(iCluster) : -1.f;
+        isoGamma.MCClusterIso = tree.MCCluster_Iso ? tree.MCCluster_Iso->at(iCluster) : -1.f;
       }
 
       IsoGammas.push_back(isoGamma);
@@ -562,6 +575,9 @@ public:
   float Area = 0;
   unsigned short NPart = 0; // not currently available for Run 2
   float Radius = 0;
+  float rg = 0;
+  float zg = 0;
+  float nsd = 0;
   Jet *ClosestDLJet = nullptr;
 };
 
@@ -586,6 +602,36 @@ void savePLJetsFromEventInVector(TreeBuffer tree, std::vector<PLJet> &PLJets, Gl
       PLJet jet(tree.MCJet_Pt->at(iJet), tree.MCJet_Eta->at(iJet), tree.MCJet_Phi->at(iJet));
       jet.Area = tree.MCJet_Area->at(iJet);
       jet.Radius = tree.MCJet_Radius->at(iJet);
+
+      if (optns.doSubstructure && tree.MCJetSubstr_NEntries &&
+          tree.MCJetSubstr_PtLeading && tree.MCJetSubstr_PtSubLeading &&
+          tree.MCJetSubstr_Theta && iJet < (int)tree.MCJetSubstr_NEntries->size())
+      {
+        const float zcut = 0.1;
+        const float beta = 0;
+        int nSplit = tree.GetMCJetNSplittings(iJet);
+        int offset = tree.GetMCJetSubstrOffset(iJet);
+        bool softDropped = false;
+        int nsd = 0;
+        for (int p = 0; p < nSplit; p++)
+        {
+          float pt1 = tree.MCJetSubstr_PtLeading->at(offset + p);
+          float pt2 = tree.MCJetSubstr_PtSubLeading->at(offset + p);
+          float thetaVal = tree.MCJetSubstr_Theta->at(offset + p);
+          float z = std::min(pt1, pt2) / (pt1 + pt2);
+          if (z > zcut * TMath::Power(thetaVal / jet.Radius, beta))
+          {
+            nsd++;
+            if (!softDropped)
+            {
+              softDropped = true;
+              jet.zg = z;
+              jet.rg = thetaVal;
+            }
+          }
+        }
+        jet.nsd = nsd;
+      }
       PLJets.push_back(jet);
     }
   }

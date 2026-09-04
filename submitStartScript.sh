@@ -1,9 +1,9 @@
 #! /bin/bash
 
 # load alice env
-# eval `$(which alienv) -w /software/flo/alice/sw --no-refresh printenv O2Physics/latest-masterbuild-o2`
+eval `$(which alienv) -w /home/fjonas/alice/sw --no-refresh printenv O2Physics/latest`
 # use instead  source /cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.34.04/x86_64-ubuntu22.04-gcc114-opt/bin/thisroot.sh  
-source /cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.34.04/x86_64-ubuntu22.04-gcc114-opt/bin/thisroot.sh  
+# source /cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.34.04/x86_64-ubuntu22.04-gcc114-opt/bin/thisroot.sh  
 # python3 start.py --config RunConfigFlorian.yaml
 
 # python3 start.py --config RunConfigIsopp2023skimmed.yaml
@@ -11,4 +11,6 @@ source /cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.34.04/x86_64-ubuntu22.04-gcc11
 
 
 # python3 start.py --config RunConfigIsopp2024skimmed.yaml
-python3 start.py --config RunConfigMCTesting.yaml
+# python3 start.py --config RunConfigMCLHC26b5JJ.yaml
+# python3 start.py --config RunConfigMCLHC26b9GJ.yaml
+python3 start.py --config RunConfigMCLHC26b9b5GJJJ.yaml

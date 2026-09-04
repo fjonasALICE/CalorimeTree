@@ -265,31 +265,31 @@ def run_multiple_macros(jobs , runOptions):
         if doMakeHistos:
             hadd_root_files(f'{dataset}/{trainconfig}/{cut}', f'{dataset}/{trainconfig}/{cut}/HistosFromTree.root')
         if doPurity:
-            command = f'srun --partition=vip {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_Purity_CutsAnalysis.log root -b -q ./Analysis/calculatePurity\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
+            command = f'srun --partition=short {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_Purity_CutsAnalysis.log root -b -q ./Analysis/calculatePurity\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
             result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             if result.returncode != 0:
                 log.error(result.stderr)
                 raise RuntimeError("calculatePurity.C failed")
         if doPlotting:
-            command = f'srun --partition=vip {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_plot_CutsAnalysis.log root -b -q ./Analysis/plotHistosFromTree\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
+            command = f'srun --partition=short {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_plot_CutsAnalysis.log root -b -q ./Analysis/plotHistosFromTree\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
             result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             if result.returncode != 0:
                 log.error(result.stderr)
                 raise RuntimeError("plotHistosFromTree.C failed")
         if doAnalysisExclGammaJet:
-            command = f'srun --partition=vip {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_AnalysisExclGammaJet.log root -b -q ./Analysis/analyseExclGammaJet\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
+            command = f'srun --partition=short {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_AnalysisExclGammaJet.log root -b -q ./Analysis/analyseExclGammaJet\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
             result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             if result.returncode != 0:
                 log.error(result.stderr)
                 raise RuntimeError("analyseExclGammaJet.C failed")
         if doPlottingExclGammaJet:
-            command = f'srun --partition=vip {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_PlottingExclGammaJet.log root -b -q ./Analysis/plotExclGammaJet\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
+            command = f'srun --partition=short {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_PlottingExclGammaJet.log root -b -q ./Analysis/plotExclGammaJet\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
             result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             if result.returncode != 0:
                 log.error(result.stderr)
                 raise RuntimeError("plotExclGammaJet.C failed")
         if doPlottingPurity:
-            command = f'srun --partition=vip {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_PlottingPurity.log root -b -q ./Analysis/plotPurity\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
+            command = f'srun --partition=short {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_PlottingPurity.log root -b -q ./Analysis/plotPurity\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
             result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             if result.returncode != 0:
                 log.error(result.stderr)
@@ -398,59 +398,72 @@ def distribute_files(analysisdirectory, inputdatapath, trainconfig, num_output_f
     log.info(f"Distributed paths into {num_output_files} files in the directory: {analysisdirectory}")
     return num_output_files
 
+def _yaml_cpp_aclic_include_setup():
+    """Prefer Ubuntu yaml-cpp 0.8 when /usr/local still has a 0.6 copy.
+
+    gcc ignores -I/usr/include because it is already a system directory, so
+    /usr/local/include wins. A non-system -I wrap directory avoids that.
+    """
+    sys_yaml = "/usr/include/yaml-cpp"
+    local_yaml = "/usr/local/include/yaml-cpp"
+    if not (os.path.isdir(sys_yaml) and os.path.isdir(local_yaml)):
+        return ""
+    wrap_dir = "/tmp/calorimetree-yaml-cpp-wrap"
+    os.makedirs(wrap_dir, exist_ok=True)
+    link = os.path.join(wrap_dir, "yaml-cpp")
+    if os.path.islink(link) or os.path.exists(link):
+        os.remove(link)
+    os.symlink(sys_yaml, link)
+    return f'gSystem->AddIncludePath("-I{wrap_dir}"); '
+
+def compile_root_macro(macro_path):
+    """ACLiC-compile a ROOT macro, linking the system yaml-cpp library.
+
+    ACLiC does not infer -lyaml-cpp from the headers. CompileMacro loads the
+    library without running the dummy entry point.
+    """
+    so_path = macro_path.replace(".C", "_C.so")
+    yaml_sym_0_6 = "_ZN4YAML6detail9node_data14convert_to_mapESt10shared_ptrINS0_13memory_holderEE"
+    need_yaml_0_8 = os.path.isdir("/usr/include/yaml-cpp") and os.path.isdir("/usr/local/include/yaml-cpp")
+    if os.path.isfile(so_path):
+        ldd = subprocess.run(["ldd", so_path], capture_output=True, text=True)
+        nm = subprocess.run(["nm", so_path], capture_output=True, text=True)
+        if "libyaml-cpp" not in ldd.stdout or (need_yaml_0_8 and yaml_sym_0_6 in nm.stdout):
+            os.remove(so_path)
+
+    command = (
+        "root -q -b -x -e '"
+        f"{_yaml_cpp_aclic_include_setup()}"
+        'gSystem->AddLinkedLibs(" -lyaml-cpp"); '
+        f'if (!gSystem->CompileMacro("{macro_path}", "k")) gSystem->Exit(1);'
+        "'"
+    )
+    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if result.returncode != 0:
+        log.error(f"Error compiling {macro_path}:")
+        log.error("Error message reads:")
+        log.exception(result.stderr)
+        raise RuntimeError("Compilation failed")
+    if os.path.isfile(so_path):
+        ldd = subprocess.run(["ldd", so_path], capture_output=True, text=True)
+        nm = subprocess.run(["nm", so_path], capture_output=True, text=True)
+        if "libyaml-cpp" not in ldd.stdout or (need_yaml_0_8 and yaml_sym_0_6 in nm.stdout):
+            log.error(f"{so_path} does not link the system yaml-cpp 0.8 ABI")
+            log.error(ldd.stdout)
+            raise RuntimeError("Compilation failed")
+
 def compile_makeHistosFromTree():
-    command = 'root -q -b -x ./Analysis/makeHistosFromTree.C+\(\\"\\"\,\-1\)'
-    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    # if compilation fails, raise an error and print the whole compilation output
-    if result.returncode != 0:
-        log.error("Error compiling makeHistosFromTree.C:")
-        log.error("Error message reads:")
-        log.exception(result.stderr)
-        raise RuntimeError("Compilation failed")
+    compile_root_macro("./Analysis/makeHistosFromTree.C")
 def compile_plotHistosFromTree():
-    command = 'root -q -b -x ./Analysis/plotHistosFromTree.C+\(\\"\\"\)'
-    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    # if compilation fails, raise an error and print the whole compilation output
-    if result.returncode != 0:
-        log.error("Error compiling plotHistosFromTree.C:")
-        log.error("Error message reads:")
-        log.exception(result.stderr)
-        raise RuntimeError("Compilation failed")
+    compile_root_macro("./Analysis/plotHistosFromTree.C")
 def compile_analyseExclGammaJet():
-    command = 'root -q -b -x ./Analysis/analyseExclGammaJet.C+\(\\"\\"\)'
-    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    # if compilation fails, raise an error and print the whole compilation output
-    if result.returncode != 0:
-        log.error("Error compiling analyseExclGammaJet.C:")
-        log.error("Error message reads:")
-        log.exception(result.stderr)
-        raise RuntimeError("Compilation failed")
+    compile_root_macro("./Analysis/analyseExclGammaJet.C")
 def compile_plotExclGammaJet():
-    command = 'root -q -b -x ./Analysis/plotExclGammaJet.C+\(\\"\\"\)'
-    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    # if compilation fails, raise an error and print the whole compilation output
-    if result.returncode != 0:
-        log.error("Error compiling plotExclGammaJet.C:")
-        log.error("Error message reads:")
-        log.exception(result.stderr)
-        raise RuntimeError("Compilation failed")
+    compile_root_macro("./Analysis/plotExclGammaJet.C")
 def compile_calculatePurity():
-    command = 'root -q -b -x ./Analysis/calculatePurity.C+\(\\"\\"\)'
-    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    # if compilation fails, raise an error and print the whole compilation output
-    if result.returncode != 0:
-        log.error("Error compiling calculatePurity.C:")
-        log.error("Error message reads:")
-        log.exception(result.stderr)
-        raise RuntimeError("Compilation failed")
+    compile_root_macro("./Analysis/calculatePurity.C")
 def compile_plotPurity():
-    command = 'root -q -b -x ./Analysis/plotPurity.C+\(\\"\\"\)'
-    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    if result.returncode != 0:
-        log.error("Error compiling plotPurity.C:")
-        log.error("Error message reads:")
-        log.exception(result.stderr)
-        raise RuntimeError("Compilation failed")
+    compile_root_macro("./Analysis/plotPurity.C")
 
 def check_and_create_folder(folder_path):
     # Check if the folder exists

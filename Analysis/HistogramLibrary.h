@@ -93,6 +93,11 @@ TDirectory *DefineIsoGammaHistograms(TFile *f, std::string dirname, GlobalOption
     TH1F *hIsoGammaESignal = new TH1F("hIsoGammaESignal", "hESignal", 1000, 0., 100.);
     TH1F *hIsoGammaPtBackground = new TH1F("hIsoGammaPtBackground", "hPtBackground", 1000, 0., 100.);
     TH1F *hIsoGammaEBackground = new TH1F("hIsoGammaEBackground", "hEBackground", 1000, 0., 100.);
+
+    TH1F *hGammaGenPtSignalInAcc = new TH1F("hGammaGenPtSignalInAcc", "hGammaGenPtSignalInAcc", 1000, 0., 100.);
+    hGammaGenPtSignalInAcc->Sumw2();
+    TH1F *hIsoGammaMCPtSignal = new TH1F("hIsoGammaMCPtSignal", "hIsoGammaMCPtSignal", 1000, 0., 100.);
+    hIsoGammaMCPtSignal->Sumw2();
   }
 
   int nBins[3] = {1000, 200, 2000};
@@ -181,7 +186,7 @@ TDirectory *DefineIsoGammaQAHistograms(TFile *f, std::string dirname, GlobalOpti
   hIsoGammaEtaPhiPt->GetAxis(2)->SetTitle("p_{T} (GeV/#it{c})");
   dir->Add(hIsoGammaEtaPhiPt);
 
-  TH2F *hIsoGammaM02pT = new TH2F("hIsoGammaM02pT", "hIsoGammaM02pT", 100, M02Range[0], M02Range[1], 100, 0, 50);
+  TH2F *hIsoGammaM02pT = new TH2F("hIsoGammaM02pT", "hIsoGammaM02pT", 100, M02Range[0], M02Range[1], 300, 0, 150);
   TH2F * hIsoGammaNCellsPt = new TH2F("hIsoGammaNCellsPt", "hIsoGammaNCellsPt", 100, 0, 100, 300, 0, 150);
   TH2F * hIsoGammaTimePt = new TH2F("hIsoGammaTimePt", "hIsoGammaTimePt", 300, -150, 150, 300, 0, 150);
   TH2F *hIsoGammaEBeforeAfterNL = new TH2F("hIsoGammaEBeforeAfterNL", "hIsoGammaEBeforeAfterNL;#bf{E_{cls}^{before} (GeV)};#bf{E_{cls}^{after}/E_{cls}^{before}}", 2000, 0, 200, 200, 0.8, 1.2);
@@ -232,7 +237,7 @@ TDirectory *DefineIsoGammaQAHistograms(TFile *f, std::string dirname, GlobalOpti
     TH1F *hIsoGammaPzSignal = new TH1F("hIsoGammaPzSignal", "hPzSignal", 1000, pxyzRange[0], pxyzRange[1]);
     TH1F *hIsoGammaNLMSignal = new TH1F("hIsoGammaNLMSignal", "hIsoGammaNLMSignal", 6, 0, 6);
     TH2F *hIsoGammaEtaPhiSignal = new TH2F("hIsoGammaEtaPhiSignal", "hEtaPhiSignal", 100, -1., 1., 100, 0., 2 * TMath::Pi());
-    TH2F *hIsoGammaM02pTSignal = new TH2F("hIsoGammaM02pTSignal", "hIsoGammaM02pTSignal", 100, M02Range[0], M02Range[1], 100, 0, 50);
+    TH2F *hIsoGammaM02pTSignal = new TH2F("hIsoGammaM02pTSignal", "hIsoGammaM02pTSignal", 100, M02Range[0], M02Range[1], 300, 0, 150);
     TH2F *hIsoGammaEBeforeAfterNLSignal = new TH2F("hIsoGammaEBeforeAfterNLSignal", "hIsoGammaEBeforeAfterNLSignal;#bf{E_{cls}^{before} (GeV)};#bf{E_{cls}^{after}/E_{cls}^{before}}", 2000, 0, 200, 200, 0.8, 1.2);
     TH2F *hGGMinvDistSignal = new TH2F("hGGMinvDistSignal", "hGGMinvDistSignal", 100, 0, 1, 500, 0, 50);
     TH2F *hDistanceToBadChannelvsPtSignal = new TH2F("hDistanceToBadChannelvsPtSignal", "hDistanceToBadChannelvsPtSignal", 12, 0.5, 12.5, 100, 0, 100);
@@ -249,19 +254,19 @@ TDirectory *DefineIsoGammaQAHistograms(TFile *f, std::string dirname, GlobalOpti
     TH1F *hIsoGammaPzBackground = new TH1F("hIsoGammaPzBackground", "hPzBackground", 1000, pxyzRange[0], pxyzRange[1]);
     TH1F *hIsoGammaNLMBackground = new TH1F("hIsoGammaNLMBackground", "hIsoGammaNLMBackground", 6, 0, 6);
     TH2F *hIsoGammaEtaPhiBackground = new TH2F("hIsoGammaEtaPhiBackground", "hEtaPhiBackground", 100, -1., 1., 100, 0., 2 * TMath::Pi());
-    TH2F *hIsoGammaM02pTBackground = new TH2F("hIsoGammaM02pTBackground", "hIsoGammaM02pTBackground", 100, M02Range[0], M02Range[1], 100, 0, 50);
+    TH2F *hIsoGammaM02pTBackground = new TH2F("hIsoGammaM02pTBackground", "hIsoGammaM02pTBackground", 100, M02Range[0], M02Range[1], 300, 0, 150);
     TH2F *hIsoGammaEBeforeAfterNLBackground = new TH2F("hIsoGammaEBeforeAfterNLBackground", "hIsoGammaEBeforeAfterNLBackground;#bf{E_{cls}^{before} (GeV)};#bf{E_{cls}^{after}/E_{cls}^{before}}", 2000, 0, 200, 200, 0.8, 1.2);
     TH2F *hGGMinvDistBackground = new TH2F("hGGMinvDistBackground", "hGGMinvDistBackground", 100, 0, 1, 500, 0, 50);
     TH2F *hDistanceToBadChannelvsPtBackground = new TH2F("hDistanceToBadChannelvsPtBackground", "hDistanceToBadChannelvsPtBackground", 12, 0.5, 12.5, 100, 0, 100);
 
-    // All Gammas
-    TH2F *hIsoGammaM02pTAllGamma = new TH2F("hIsoGammaM02pTAllGamma", "hM02pTAllGamma", 100, M02Range[0], M02Range[1], 100, 0, 50);
-    // Pion-decay Gammas
-    TH2F *hIsoGammaM02pTPionDecayGamma = new TH2F("hIsoGammaM02pTPionDecayGamma", "hM02pTPionDecayGamma", 100, M02Range[0], M02Range[1], 100, 0, 50);
-    // Eta-decay Gammas
-    TH2F *hIsoGammaM02pTEtaDecayGamma = new TH2F("hIsoGammaM02pTEtaDecayGamma", "hM02pTEtaDecayGamma", 100, M02Range[0], M02Range[1], 100, 0, 50);
-    // Merged-pion-Gammas
-    TH2F *hIsoGammaM02pTMergedPionGamma = new TH2F("hIsoGammaM02pTMergedPionGamma", "hM02pTMergedPionGamma", 100, M02Range[0], M02Range[1], 100, 0, 50);
+    for (int iOrigin = 0; iOrigin < static_cast<int>(ExclusiveClusterOrigin::kNOrigins); iOrigin++)
+    {
+      const char *originName = ExclusiveClusterOriginName(static_cast<ExclusiveClusterOrigin>(iOrigin));
+      TH2F *hM02pTOrigin = new TH2F(Form("hIsoGammaM02pT%s", originName), Form("hIsoGammaM02pT%s", originName), 100, M02Range[0], M02Range[1], 300, 0, 150);
+      hM02pTOrigin->Sumw2();
+      TH1F *hPtOrigin = new TH1F(Form("hIsoGammaPt%s", originName), Form("hIsoGammaPt%s", originName), 300, 0, 150);
+      hPtOrigin->Sumw2();
+    }
   }
   else
   { // ------------------> Only in data isogamma histograms
@@ -571,6 +576,8 @@ void fillHistograms(std::vector<Cluster> obj, Event evt,TDirectory *dir, TDirect
         ((TH1F *)dir->FindObject("hIsoGammaPtSignal"))->Fill(obj.at(i).Pt(), eventWeight);
         ((TH1F *)dir->FindObject("hIsoGammaESignal"))->Fill(obj.at(i).E, eventWeight);
         ((THnSparseF *)dir->FindObject("hIsoGammaIsovsM02vsPtSignal"))->Fill(obj.at(i).IsoChargedCorrected, obj.at(i).M02, obj.at(i).Pt(), eventWeight);
+        if (obj.at(i).MCClusterPt >= 0.f)
+          ((TH1F *)dir->FindObject("hIsoGammaMCPtSignal"))->Fill(obj.at(i).MCClusterPt, eventWeight);
       }
       else
       {
@@ -661,22 +668,14 @@ void fillHistograms(std::vector<Cluster> obj, Event evt,TDirectory *dir, TDirect
           ((TH2F *)QAdir->FindObject("hIsoGammaEBeforeAfterNLBackground"))->Fill(obj.at(i).EBeforeNL, obj.at(i).E / obj.at(i).EBeforeNL, eventWeight);
           ((TH2F *)QAdir->FindObject("hDistanceToBadChannelvsPtBackground"))->Fill(obj.at(i).DistanceToBadChannel, obj.at(i).Pt(), eventWeight);
         }
-        if (obj.at(i).isPhoton())
-        {
-          ((TH2F *)QAdir->FindObject("hIsoGammaM02pTAllGamma"))->Fill(obj.at(i).M02, obj.at(i).Pt(), eventWeight);
-        }
-        if (obj.at(i).isGammaFromPion())
-        {
-          ((TH2F *)QAdir->FindObject("hIsoGammaM02pTPionDecayGamma"))->Fill(obj.at(i).M02, obj.at(i).Pt(), eventWeight);
-        }
-        if (obj.at(i).isGammaFromEta())
-        {
-          ((TH2F *)QAdir->FindObject("hIsoGammaM02pTEtaDecayGamma"))->Fill(obj.at(i).M02, obj.at(i).Pt(), eventWeight);
-        }
-        if (obj.at(i).isPion())
-        {
-          ((TH2F *)QAdir->FindObject("hIsoGammaM02pTMergedPionGamma"))->Fill(obj.at(i).M02, obj.at(i).Pt(), eventWeight);
-        }
+        ExclusiveClusterOrigin origin = GetExclusiveClusterOrigin(obj.at(i).MCTag);
+        const char *originName = ExclusiveClusterOriginName(origin);
+        TH2F *hM02Origin = (TH2F *)QAdir->FindObject(Form("hIsoGammaM02pT%s", originName));
+        TH1F *hPtOrigin = (TH1F *)QAdir->FindObject(Form("hIsoGammaPt%s", originName));
+        if (hM02Origin)
+          hM02Origin->Fill(obj.at(i).M02, obj.at(i).Pt(), eventWeight);
+        if (hPtOrigin)
+          hPtOrigin->Fill(obj.at(i).Pt(), eventWeight);
       }
       else
       {
@@ -945,6 +944,8 @@ void fillHistograms(T obj, TDirectory *dir, TDirectory *QAdir, float eventWeight
     {
       ((TH1F *)dir->FindObject("hGammaGenEAcceptanceCut"))->Fill(obj.at(i).E, eventWeight);
       ((TH1F *)dir->FindObject("hGammaGenPtAcceptanceCut"))->Fill(obj.at(i).Pt(), eventWeight);
+      if (GammaGenCuts.isSignal(obj.at(i)))
+        ((TH1F *)dir->FindObject("hGammaGenPtSignalInAcc"))->Fill(obj.at(i).Pt(), eventWeight);
     }
   }
   if (optns.doQA)

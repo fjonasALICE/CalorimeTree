@@ -58,6 +58,11 @@ std::vector<Float_t> *fBuffer_cluster_data_match_dphi;
 std::vector<Float_t> *fBuffer_cluster_data_match_p;
 std::vector<UShort_t> *fBuffer_cluster_mc_origin;
 std::vector<Float_t> *fBuffer_cluster_mc_leadingenergyfraction;
+std::vector<Float_t> *fBuffer_cluster_mc_eta;
+std::vector<Float_t> *fBuffer_cluster_mc_phi;
+std::vector<Float_t> *fBuffer_cluster_mc_energy;
+std::vector<Float_t> *fBuffer_cluster_mc_pt;
+std::vector<Float_t> *fBuffer_cluster_mc_iso;
 
 // mc particles (gen level)
 std::vector<Float_t> *fBuffer_mcparticle_energy;
@@ -91,6 +96,12 @@ std::vector<Float_t> *fBuffer_jetsubstr_data_energymother;
 std::vector<Float_t> *fBuffer_jetsubstr_data_ptleading;
 std::vector<Float_t> *fBuffer_jetsubstr_data_ptsubleading;
 std::vector<Float_t> *fBuffer_jetsubstr_data_theta;
+
+std::vector<Int_t>   *fBuffer_mcjetsubstr_nentries;
+std::vector<Float_t> *fBuffer_mcjetsubstr_energymother;
+std::vector<Float_t> *fBuffer_mcjetsubstr_ptleading;
+std::vector<Float_t> *fBuffer_mcjetsubstr_ptsubleading;
+std::vector<Float_t> *fBuffer_mcjetsubstr_theta;
 
 // define global switches
 Bool_t fIsPbPb = kFALSE;

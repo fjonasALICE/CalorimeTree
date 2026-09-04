@@ -85,7 +85,7 @@ GlobalOptions::GlobalOptions(TString AnalysisDirectory, int jobId, TString confi
     FATAL(Form("Dataset %s not found in YAML file %s", dataSet.Data(), configPath.Data()))
 
   YAML::Node dataSetConfig = config[(std::string)dataSet];
-  dataSetLabel = dataSetConfig["label"].as<string>().c_str();
+  dataSetLabel = dataSetConfig["label"].as<std::string>().c_str();
   isMC = dataSetConfig["isMC"].as<bool>();
   isPP = dataSetConfig["isPP"].IsDefined() ? dataSetConfig["isPP"].as<bool>() : false;
 
@@ -297,9 +297,9 @@ CombineExclGammaJetOptions::CombineExclGammaJetOptions(TString AnalysisDirectory
   analysisDirPath = AnalysisDirectory;
   YAML::Node config = YAML::LoadFile(configYaml.Data());
   YAML::Node combineExclGammaJetConfig = config["combineExclGammaJet"];
-  dataset = combineExclGammaJetConfig["dataset"].as<string>().c_str();
+  dataset = combineExclGammaJetConfig["dataset"].as<std::string>().c_str();
   // Load jetRadiusFolders from comma separated list in YAML
-  std::string jetRadiusFoldersStr = combineExclGammaJetConfig["jetRadiusFolders"].as<string>();
+  std::string jetRadiusFoldersStr = combineExclGammaJetConfig["jetRadiusFolders"].as<std::string>();
   std::stringstream ss(jetRadiusFoldersStr);
   std::string folder;
   
@@ -309,7 +309,7 @@ CombineExclGammaJetOptions::CombineExclGammaJetOptions(TString AnalysisDirectory
   }
   
   // Load centralityFolders from comma separated list in YAML
-  std::string centralityFoldersStr = combineExclGammaJetConfig["centralityFolders"].as<string>();
+  std::string centralityFoldersStr = combineExclGammaJetConfig["centralityFolders"].as<std::string>();
   std::stringstream ss2(centralityFoldersStr);
   
   // Parse comma-separated values into vector
@@ -343,7 +343,7 @@ CombineExclGammaJetOptions::CombineExclGammaJetOptions(TString AnalysisDirectory
 
   // check if an option ppref is specified in the YAML file
   if (combineExclGammaJetConfig["ppref"]){
-    ppref = combineExclGammaJetConfig["ppref"].as<string>().c_str();
+    ppref = combineExclGammaJetConfig["ppref"].as<std::string>().c_str();
     INFO(Form("Using pp reference dataset: %s", ppref.Data()));
     ppRefAvailable = true;
     for (auto jetRadiusFolder : jetRadiusFolders){

@@ -14,7 +14,7 @@ doPlottingPurity: true
 Run3MC_LHC26b9_GJMC:
   isMC: true
   isPP: true
-  path: /alf/data/calorimetrees/JE_pp_AO2D_MC/0001_LHC26b9_GJMC/converted
+  path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D_MC/0001_LHC26b9_GJMC/converted
   label: "Run3MC_LHC26b9_GJMC"
   trainconfigs:
     # Run3-0-10: Standard,GammaV1,Occupancy5000,NoOccupancyCut,JetRadius_R02,JetRadius_R03,JetRadius_R05,JetRadius_R06,JetRadius_R04_PerpCone,R02_SigTTVariation1,R02_SigTTVariation2,R02_SigTTVariation3,JetRadius_R02_RestrictedAcceptance

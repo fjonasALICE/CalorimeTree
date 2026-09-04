@@ -195,6 +195,17 @@ public:
     for (int j = 0; j < jetIdx; j++) offset += JetSubstr_NEntries->at(j);
     return offset;
   }
+  int GetMCJetNSplittings(int jetIdx) const {
+    return MCJetSubstr_NEntries ? MCJetSubstr_NEntries->at(jetIdx) : 0;
+  }
+  int GetMCJetSubstrOffset(int jetIdx) const {
+    if (!MCJetSubstr_NEntries)
+      return 0;
+    int offset = 0;
+    for (int j = 0; j < jetIdx; j++)
+      offset += MCJetSubstr_NEntries->at(j);
+    return offset;
+  }
 
   // ###########################################
   // Members that will be matched to MC branches
@@ -241,6 +252,11 @@ public:
   // Run 3 MC branches
   std::vector<UShort_t> *MCCluster_Origin = 0;
   std::vector<Float_t> *MCCluster_LeadingEnergyFraction = 0;
+  std::vector<Float_t> *MCCluster_Eta = 0;
+  std::vector<Float_t> *MCCluster_Phi = 0;
+  std::vector<Float_t> *MCCluster_Energy = 0;
+  std::vector<Float_t> *MCCluster_Pt = 0;
+  std::vector<Float_t> *MCCluster_Iso = 0;
   std::vector<Float_t> *MCParticle_Energy = 0;
   std::vector<Float_t> *MCParticle_Eta = 0;
   std::vector<Float_t> *MCParticle_Phi = 0;
@@ -260,6 +276,11 @@ public:
 
   std::vector<Int_t> *MCJet_MatchedJetIndexGeo = 0;
   std::vector<Int_t> *MCJet_MatchedJetIndexPt = 0;
+  std::vector<int>   *MCJetSubstr_NEntries     = 0;
+  std::vector<float> *MCJetSubstr_EnergyMother = 0;
+  std::vector<float> *MCJetSubstr_PtLeading    = 0;
+  std::vector<float> *MCJetSubstr_PtSubLeading = 0;
+  std::vector<float> *MCJetSubstr_Theta        = 0;
   TreeBuffer(TChain *tree, GlobalOptions optns);
   ~TreeBuffer() {};
 };
@@ -421,6 +442,11 @@ void TreeBuffer::ReadRun3TreeIntoBuffer(TChain *tree, GlobalOptions optns)
     // TODO check if we will need the MC iso information
     tree->SetBranchAddress("cluster_mc_origin", &MCCluster_Origin);
     tree->SetBranchAddress("cluster_mc_leadingenergyfraction", &MCCluster_LeadingEnergyFraction);
+    tree->SetBranchAddress("cluster_mc_eta", &MCCluster_Eta);
+    tree->SetBranchAddress("cluster_mc_phi", &MCCluster_Phi);
+    tree->SetBranchAddress("cluster_mc_energy", &MCCluster_Energy);
+    tree->SetBranchAddress("cluster_mc_pt", &MCCluster_Pt);
+    tree->SetBranchAddress("cluster_mc_iso", &MCCluster_Iso);
     tree->SetBranchAddress("mcparticle_energy", &MCParticle_Energy);
     tree->SetBranchAddress("mcparticle_eta", &MCParticle_Eta);
     tree->SetBranchAddress("mcparticle_phi", &MCParticle_Phi);
@@ -444,7 +470,14 @@ void TreeBuffer::ReadRun3TreeIntoBuffer(TChain *tree, GlobalOptions optns)
     tree->SetBranchAddress("jet_mc_data_matchedjetindexgeo", &MCJet_MatchedJetIndexGeo);
     tree->SetBranchAddress("jet_mc_data_matchedjetindexpt", &MCJet_MatchedJetIndexPt);
 
-    // TODO add also matching
+    if (optns.doSubstructure)
+    {
+      tree->SetBranchAddress("mcjetsubstr_nentries", &MCJetSubstr_NEntries);
+      tree->SetBranchAddress("mcjetsubstr_energymother", &MCJetSubstr_EnergyMother);
+      tree->SetBranchAddress("mcjetsubstr_ptleading", &MCJetSubstr_PtLeading);
+      tree->SetBranchAddress("mcjetsubstr_ptsubleading", &MCJetSubstr_PtSubLeading);
+      tree->SetBranchAddress("mcjetsubstr_theta", &MCJetSubstr_Theta);
+    }
   }
 }
 

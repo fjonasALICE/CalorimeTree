@@ -131,15 +131,12 @@ bool GammaGenCuts::PassedGammaGenCuts(GammaGen GammaGen)
 
 bool GammaGenCuts::isSignal(GammaGen GammaGen)
 {
-  if (CheckTagBit(GammaGen.MCTag, ParticleOrigin::kPromptPhoton) ||
-      CheckTagBit(GammaGen.MCTag, ParticleOrigin::kDirectPromptPhoton) ||
-      CheckTagBit(GammaGen.MCTag, ParticleOrigin::kFragmentationPhoton))
-  {
-    if (GammaGen.IsoChargedCorrected < pTisoCorrectedMax)
-    {
-      return true;
-    }
-  }
+  if (GammaGen.PdgCode == 111)
+    return false;
+  if (!IsPromptPhotonTag(GammaGen.MCTag, true))
+    return false;
+  if (GammaGen.IsoChargedCorrected < pTisoCorrectedMax)
+    return true;
   return false;
 }
 
@@ -441,19 +438,23 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
 
 bool IsoGammaCuts::isSignal(Cluster IsoGamma)
 {
-  // Calculate generator level isolation:
-  float pTisoGen = IsoGamma.TrueClusterIsoCharged / CalculateIsoCorrectionFactor(IsoGamma.Eta(), 0.8, 0.4) - IsoGamma.TrueClusterIsoBckPerp * TMath::Pi() * 0.4 * 0.4;
-  if (CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kPhoton))
+  if (!IsPromptPhotonTag(IsoGamma.MCTag, false))
+    return false;
+
+  float pTisoGen = 0.f;
+  if (IsoGamma.MCClusterIso >= 0.f)
   {
-    if ((CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kPromptPhoton) ||
-         CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kDirectPromptPhoton) ||
-         CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kFragmentationPhoton)) &&
-        pTisoGen < pTisoCorrectedMax)
-    {
-      return true;
-    }
+    pTisoGen = IsoGamma.MCClusterIso;
   }
-  return false;
+  else
+  {
+    pTisoGen = IsoGamma.TrueClusterIsoCharged / CalculateIsoCorrectionFactor(IsoGamma.Eta(), 0.8, 0.4) - IsoGamma.TrueClusterIsoBckPerp * TMath::Pi() * 0.4 * 0.4;
+  }
+  if (!(pTisoGen < pTisoCorrectedMax))
+    return false;
+  if (IsoGamma.IsoChargedCorrected > pTisoCorrectedMax)
+    return false;
+  return true;
 }
 
 bool IsoGammaCuts::isSignalClusterLevelIso(Cluster IsoGamma) // For troubleshooting, use "isSignal" for actual signal def.
@@ -538,7 +539,7 @@ public:
   bool PassedCuts(Jet Jet);
   float R = 0.4;
   bool doUEsubtraction = false;
-  string UEEstimationMethod = "JetArea";
+  std::string UEEstimationMethod = "JetArea";
   float JetEtaPhiMinMax[2][2] = {{0, 0}, {0, 0}};
 };
 

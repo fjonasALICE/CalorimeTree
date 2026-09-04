@@ -14,7 +14,7 @@ doPlottingPurity: true
 LHC24_pass1_skimmed:
   isMC: false
   isPP: true
-  path: /alf/data/calorimetrees/JE_pp_AO2D/0002_LHC24_pass1_skimmed_RhoSparse/converted 
+  path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D/0002_LHC24_pass1_skimmed_RhoSparse/converted
   label: "Run3"
   trainconfigs:
     # Run3-0-10: Standard,GammaV1,Occupancy5000,NoOccupancyCut,JetRadius_R02,JetRadius_R03,JetRadius_R05,JetRadius_R06,JetRadius_R04_PerpCone,R02_SigTTVariation1,R02_SigTTVariation2,R02_SigTTVariation3,JetRadius_R02_RestrictedAcceptance

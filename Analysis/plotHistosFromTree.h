@@ -1,7 +1,7 @@
 #ifndef _PLOTHISTOSFROMTREE_H_
 #define _PLOTHISTOSFROMTREE_H_
 
-std::vector<float> SlicesPt={3,4,5,6,7,9,11};
+std::vector<float> SlicesPt={10,15,20,25,30,40,50,60,70,80};
 
 // to be used fo cluster QA ( or whatever)
   const Int_t nPtBins = 9;

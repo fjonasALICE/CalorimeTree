@@ -8,6 +8,8 @@
 *.so
 *.pcm
 AutoDict_*
+.cache/
+trainoutput/
 
 # --- Python ---
 __pycache__/

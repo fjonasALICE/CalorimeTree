@@ -3,6 +3,7 @@
 #include <sys/types.h>
 #include "Utilities.h"
 #include "Cuts.h"
+#include "MCUtils.h"
 #include "plotHistosFromTree.h"
 #include "THnSparse.h"
 
@@ -498,6 +499,85 @@ void plotJetQA(TDirectory *dJetQA,TString dirname,GlobalOptions optns)
   EXIT
 }
 
+void plotPhotonMCEfficiency(TDirectory *dGammas, TDirectory *dIsoGammas, GlobalOptions optns)
+{
+  ENTER
+  if (!optns.isMC)
+    return;
+  if (!dGammas)
+  {
+    WARN("Gammas directory missing. Skipping photon MC efficiency.")
+    return;
+  }
+
+  TH1F *hGen = (TH1F *)dGammas->Get("hGammaGenPtSignalInAcc");
+  TH1F *hRecoCuts = (TH1F *)dGammas->Get("hIsoGammaMCPtSignal");
+  TH1F *hRecoFull = dIsoGammas ? (TH1F *)dIsoGammas->Get("hIsoGammaMCPtSignal") : nullptr;
+  if (!hGen || !hRecoCuts)
+  {
+    WARN("Missing photon efficiency histograms (hGammaGenPtSignalInAcc / hIsoGammaMCPtSignal). Skipping.")
+    return;
+  }
+
+  TString mcOutputDir = Form("%s/Gammas/MC", optns.analysisDirPath.Data());
+  createDirectory(mcOutputDir.Data());
+
+  TH1F *hDenom = (TH1F *)hGen->Rebin(nPtBins, "hGammaGenPtSignalInAcc_rebinned", ptBins);
+  TH1F *hNumCuts = (TH1F *)hRecoCuts->Rebin(nPtBins, "hIsoGammaMCPtSignal_clusterCuts_rebinned", ptBins);
+  TH1F *hRecoEff = (TH1F *)hNumCuts->Clone("ReconstructionEfficiency");
+  hRecoEff->Divide(hDenom);
+  hRecoEff->GetYaxis()->SetTitle("#it{#epsilon}_{reco}");
+  hRecoEff->GetXaxis()->SetTitle("#it{p}_{T}^{gen} (GeV/#it{c})");
+
+  Plotting1D PRecoEff;
+  PRecoEff.New(hRecoEff, "Cluster cuts");
+  PRecoEff.SetAxisLabel("#bf{#it{p}_{T}^{gen} (GeV/#it{c})}", "#bf{#it{#epsilon}_{reco}}");
+  PRecoEff.SetAxisRange(ptBins[0], ptBins[nPtBins], 0., 1.05);
+  PRecoEff.NewLatex(0.8, 0.9, legendHeader);
+  PRecoEff.Plot(Form("%s/ReconstructionEfficiency.%s", mcOutputDir.Data(), suffix), kFALSE, kFALSE);
+
+  TH1F *hFullEff = nullptr;
+  TH1F *hM02Eff = nullptr;
+  if (hRecoFull)
+  {
+    TH1F *hNumFull = (TH1F *)hRecoFull->Rebin(nPtBins, "hIsoGammaMCPtSignal_iso_rebinned", ptBins);
+    hFullEff = (TH1F *)hNumFull->Clone("FullEfficiency");
+    hFullEff->Divide(hDenom);
+    hFullEff->GetYaxis()->SetTitle("#it{#epsilon}_{full}");
+    hFullEff->GetXaxis()->SetTitle("#it{p}_{T}^{gen} (GeV/#it{c})");
+
+    Plotting1D PFullEff;
+    PFullEff.New(hFullEff, "Cluster + M02 + iso");
+    PFullEff.SetAxisLabel("#bf{#it{p}_{T}^{gen} (GeV/#it{c})}", "#bf{#it{#epsilon}_{full}}");
+    PFullEff.SetAxisRange(ptBins[0], ptBins[nPtBins], 0., 1.05);
+    PFullEff.NewLatex(0.8, 0.9, legendHeader);
+    PFullEff.Plot(Form("%s/FullEfficiency.%s", mcOutputDir.Data(), suffix), kFALSE, kFALSE);
+
+    hM02Eff = (TH1F *)hNumFull->Clone("M02Efficiency");
+    hM02Eff->Divide(hNumCuts);
+    hM02Eff->GetYaxis()->SetTitle("#it{#epsilon}_{M02}");
+    hM02Eff->GetXaxis()->SetTitle("#it{p}_{T}^{gen} (GeV/#it{c})");
+
+    Plotting1D PM02Eff;
+    PM02Eff.New(hM02Eff, "M02");
+    PM02Eff.SetAxisLabel("#bf{#it{p}_{T}^{gen} (GeV/#it{c})}", "#bf{#it{#epsilon}_{M02}}");
+    PM02Eff.SetAxisRange(ptBins[0], ptBins[nPtBins], 0., 1.05);
+    PM02Eff.NewLatex(0.8, 0.9, legendHeader);
+    PM02Eff.Plot(Form("%s/M02Efficiency.%s", mcOutputDir.Data(), suffix), kFALSE, kFALSE);
+  }
+
+  TFile fEff(Form("%s/PhotonEfficiency.root", mcOutputDir.Data()), "RECREATE");
+  hDenom->Write("hGammaGenPtSignalInAcc");
+  hNumCuts->Write("hIsoGammaMCPtSignal_clusterCuts");
+  hRecoEff->Write();
+  if (hFullEff)
+  {
+    hFullEff->Write();
+    hM02Eff->Write();
+  }
+  fEff.Close();
+}
+
 void plotGammas(TDirectory *dIsoGammas, TString GammaType, GlobalOptions optns)
 {
   ENTER
@@ -717,89 +797,116 @@ void plotGammaQA(TDirectory *dIsoGammaQA, TString GammaType, GlobalOptions optns
     PIsoGammaIsoChargedCorrected.New(hIsoGammaIsoChargedCorrectedSignal, "Signal");
     PIsoGammaIsoChargedCorrected.New(hIsoGammaIsoChargedCorrectedBackground, "Background");
 
+    TString mcOutputDir = Form("%s/%s/MC", optns.analysisDirPath.Data(), GammaType.Data());
+    createDirectory(mcOutputDir.Data());
+
     // M02vsPt (Slicing 2D hist pr. specified pT-bins)
     TH2F *h2M02vspT;
     TH2F *h2M02vspTSignal;
     TH2F *h2M02vspTBackground;
-    TH2F *h2M02vspTAllGamma;
-    TH2F *h2M02vspTPionDecayGamma;
-    TH2F *h2M02vspTEtaDecayGamma;
-    TH2F *h2M02vspTMergedPionGamma;
+    const int nExclOrigins = static_cast<int>(ExclusiveClusterOrigin::kNOrigins);
+    TH2F *h2M02vspTOrigin[nExclOrigins];
+    TH1F *hPtOrigin[nExclOrigins];
 
-    h2M02vspT = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pT")->Clone("hIsoGammaM02pT");
-    h2M02vspTSignal = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTSignal")->Clone("hIsoGammaM02pTSignal");
-    h2M02vspTBackground = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTBackground")->Clone("hIsoGammaM02pTBackground");
-    h2M02vspTAllGamma = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTAllGamma")->Clone("hIsoGammaM02pTAllGamma");
-    h2M02vspTPionDecayGamma = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTPionDecayGamma")->Clone("hIsoGammaM02pTPionDecayGamma");
-    h2M02vspTEtaDecayGamma = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTEtaDecayGamma")->Clone("hIsoGammaM02pTEtaDecayGamma");
-    h2M02vspTMergedPionGamma = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTMergedPionGamma")->Clone("hIsoGammaM02pTMergedPionGamma");
-
-    int NSlicesPtBins = SlicesPt.size();
-
-    // Initiate arrays for storing Plotting1D's for loop
-    Plotting1D PM02vspTSignalBackground[NSlicesPtBins];
-    Plotting1D PM02vspTSignalContributions[NSlicesPtBins];
-
-    TH1F *hM02vspTSlice[NSlicesPtBins];
-    TH1F *hM02vspTSliceSignal[NSlicesPtBins];
-    TH1F *hM02vspTSliceBackground[NSlicesPtBins];
-    TH1F *hM02vspTSliceAllGamma[NSlicesPtBins];
-    TH1F *hM02vspTSlicePionDecayGamma[NSlicesPtBins];
-    TH1F *hM02vspTSliceEtaDecayGamma[NSlicesPtBins];
-    TH1F *hM02vspTSliceMergedPionGamma[NSlicesPtBins];
-
-    PlottingGrid PM02Grid;
-    PM02Grid.SetAxisLabel("#bf{#it{M}_{02}}", "#bf{#it{N}}");
-
-    for (int i = 0; i < NSlicesPtBins - 1; i++)
+    h2M02vspT = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pT");
+    h2M02vspTSignal = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTSignal");
+    h2M02vspTBackground = (TH2F *)dIsoGammaQA->Get("hIsoGammaM02pTBackground");
+    if (!h2M02vspT || !h2M02vspTSignal || !h2M02vspTBackground)
     {
-      // Project TH2F's
-      string titleM02vspTsplice = "M02:" + to_string(SlicesPt.at(i)).substr(0, 4) + "GeV/c<p_{T}<" + to_string(SlicesPt.at(i + 1)).substr(0, 4) + "GeV/c";
-      int pTminbin = h2M02vspT->GetYaxis()->FindBin(SlicesPt.at(i));
-      int pTmaxbin = h2M02vspT->GetYaxis()->FindBin(SlicesPt.at(i + 1));
-
-      hM02vspTSlice[i] = (TH1F *)h2M02vspT->ProjectionX(titleM02vspTsplice.c_str(), pTminbin, pTmaxbin);
-      hM02vspTSlice[i]->SetTitle(titleM02vspTsplice.c_str());
-      hM02vspTSliceSignal[i] = (TH1F *)h2M02vspTSignal->ProjectionX(Form("a%i", i), pTminbin, pTmaxbin);
-      hM02vspTSliceBackground[i] = (TH1F *)h2M02vspTBackground->ProjectionX(Form("b%i", i), pTminbin, pTmaxbin);
-      hM02vspTSliceAllGamma[i] = (TH1F *)h2M02vspTAllGamma->ProjectionX(Form("c%i", i), pTminbin, pTmaxbin);
-      hM02vspTSlicePionDecayGamma[i] = (TH1F *)h2M02vspTPionDecayGamma->ProjectionX(Form("d%i", i), pTminbin, pTmaxbin);
-      hM02vspTSliceEtaDecayGamma[i] = (TH1F *)h2M02vspTEtaDecayGamma->ProjectionX(Form("e%i", i), pTminbin, pTmaxbin);
-      hM02vspTSliceMergedPionGamma[i] = (TH1F *)h2M02vspTMergedPionGamma->ProjectionX(Form("f%i", i), pTminbin, pTmaxbin);
-      // Unique hist name.
-      // Try array.
-      AvoidLogYconflict(hM02vspTSlice[i]);
-      AvoidLogYconflict(hM02vspTSliceSignal[i]);
-      AvoidLogYconflict(hM02vspTSliceBackground[i]);
-      AvoidLogYconflict(hM02vspTSliceAllGamma[i]);
-      AvoidLogYconflict(hM02vspTSlicePionDecayGamma[i]);
-      AvoidLogYconflict(hM02vspTSliceMergedPionGamma[i]);
-
-      // Add to figure and plot:
-      // All, Signal and Background
-      PM02vspTSignalBackground[i].New(hM02vspTSlice[i], "All");
-      PM02vspTSignalBackground[i].New(hM02vspTSliceSignal[i], "Signal");
-      PM02vspTSignalBackground[i].New(hM02vspTSliceBackground[i], "Background");
-      PM02vspTSignalBackground[i].SetAxisLabel(("M02"));
-      PM02vspTSignalBackground[i].Plot(Form("%s/M02_pTmin%.1f_pTmax%.1f_SignalBackgroundSig.%s", outputDir.Data(), SlicesPt.at(i), SlicesPt.at(i + 1), suffix), kFALSE, kTRUE);
-      //
-      ////All, Signal and Contributions
-      PM02vspTSignalContributions[i].New(hM02vspTSlice[i], "All");
-      PM02vspTSignalContributions[i].New(hM02vspTSliceSignal[i], "Signal");
-      PM02vspTSignalContributions[i].New(hM02vspTSlicePionDecayGamma[i], "#pi^{0}-decay");
-      PM02vspTSignalContributions[i].New(hM02vspTSliceEtaDecayGamma[i], "#eta-decay");
-      PM02vspTSignalContributions[i].New(hM02vspTSliceMergedPionGamma[i], "#pi^{0}");
-      PM02vspTSignalContributions[i].SetAxisLabel(("M02"));
-      PM02vspTSignalContributions[i].Plot(Form("%s/M02_pTmin%.1f_pTmax%.1f_SignalContributions.%s", outputDir.Data(), SlicesPt.at(i), SlicesPt.at(i + 1), suffix), kFALSE, kTRUE);
-
-      PM02Grid.New(hM02vspTSlice[i], "All");
-      PM02Grid.New(hM02vspTSliceSignal[i], "Signal");
-      PM02Grid.New(hM02vspTSliceBackground[i], "Background");
-      PM02Grid.NextPad(Form("%.1f < #it{p}_{T} (GeV/c) < %.1f", SlicesPt.at(i), SlicesPt.at(i + 1)));
+      WARN("Missing M02 vs pT MC histograms. Skipping MC source plots.")
     }
-    PM02Grid.SetLegend(0.1,0.9,0.1,0.4);
-    PM02Grid.NewLatex(0.9,0.9,legendHeader,StdTextSize*0.5,0.06*1.8);
-    PM02Grid.Plot(Form("%s/M02_SignalBackgroundSig_Grid.%s", outputDir.Data(), suffix), kFALSE, kFALSE);
+    else
+    {
+      h2M02vspT = (TH2F *)h2M02vspT->Clone("hIsoGammaM02pT");
+      h2M02vspTSignal = (TH2F *)h2M02vspTSignal->Clone("hIsoGammaM02pTSignal");
+      h2M02vspTBackground = (TH2F *)h2M02vspTBackground->Clone("hIsoGammaM02pTBackground");
+
+      bool originsOk = true;
+      for (int iOrigin = 0; iOrigin < nExclOrigins; iOrigin++)
+      {
+        const char *originName = ExclusiveClusterOriginName(static_cast<ExclusiveClusterOrigin>(iOrigin));
+        h2M02vspTOrigin[iOrigin] = (TH2F *)dIsoGammaQA->Get(Form("hIsoGammaM02pT%s", originName));
+        hPtOrigin[iOrigin] = (TH1F *)dIsoGammaQA->Get(Form("hIsoGammaPt%s", originName));
+        if (!h2M02vspTOrigin[iOrigin] || !hPtOrigin[iOrigin])
+        {
+          originsOk = false;
+          WARN(Form("Missing exclusive-origin histogram %s. Skipping origin plots.", originName))
+          break;
+        }
+        h2M02vspTOrigin[iOrigin] = (TH2F *)h2M02vspTOrigin[iOrigin]->Clone(Form("hIsoGammaM02pT%s", originName));
+        hPtOrigin[iOrigin] = (TH1F *)hPtOrigin[iOrigin]->Clone(Form("hIsoGammaPt%s", originName));
+      }
+
+      int NSlicesPtBins = SlicesPt.size();
+      Plotting1D PM02vspTSignalBackground[NSlicesPtBins];
+      Plotting1D PM02vspTSignalContributions[NSlicesPtBins];
+
+      TH1F *hM02vspTSlice[NSlicesPtBins];
+      TH1F *hM02vspTSliceSignal[NSlicesPtBins];
+      TH1F *hM02vspTSliceBackground[NSlicesPtBins];
+
+      PlottingGrid PM02Grid;
+      PM02Grid.SetAxisLabel("#bf{#it{M}_{02}}", "#bf{#it{N}}");
+
+      const int originColors[9] = {kRed + 1, kOrange + 7, kMagenta + 1, kAzure + 1, kGreen + 2, kBlue + 1, kViolet + 1, kGray + 2, kBlack};
+
+      for (int i = 0; i < NSlicesPtBins - 1; i++)
+      {
+        TString titleM02vspTsplice = Form("M02:%.1fGeV/c<p_{T}<%.1fGeV/c", SlicesPt.at(i), SlicesPt.at(i + 1));
+        int pTminbin = h2M02vspT->GetYaxis()->FindBin(SlicesPt.at(i));
+        int pTmaxbin = h2M02vspT->GetYaxis()->FindBin(SlicesPt.at(i + 1) - 1e-4);
+
+        hM02vspTSlice[i] = (TH1F *)h2M02vspT->ProjectionX(titleM02vspTsplice.Data(), pTminbin, pTmaxbin);
+        hM02vspTSlice[i]->SetTitle(titleM02vspTsplice.Data());
+        hM02vspTSliceSignal[i] = (TH1F *)h2M02vspTSignal->ProjectionX(Form("a%i", i), pTminbin, pTmaxbin);
+        hM02vspTSliceBackground[i] = (TH1F *)h2M02vspTBackground->ProjectionX(Form("b%i", i), pTminbin, pTmaxbin);
+        AvoidLogYconflict(hM02vspTSlice[i]);
+        AvoidLogYconflict(hM02vspTSliceSignal[i]);
+        AvoidLogYconflict(hM02vspTSliceBackground[i]);
+
+        PM02vspTSignalBackground[i].New(hM02vspTSlice[i], "All");
+        PM02vspTSignalBackground[i].New(hM02vspTSliceSignal[i], "Signal");
+        PM02vspTSignalBackground[i].New(hM02vspTSliceBackground[i], "Background");
+        PM02vspTSignalBackground[i].SetAxisLabel(("M02"));
+        PM02vspTSignalBackground[i].Plot(Form("%s/M02_pTmin%.1f_pTmax%.1f_SignalBackgroundSig.%s", mcOutputDir.Data(), SlicesPt.at(i), SlicesPt.at(i + 1), suffix), kFALSE, kTRUE);
+
+        if (originsOk)
+        {
+          PM02vspTSignalContributions[i].New(hM02vspTSlice[i], "All");
+          for (int iOrigin = 0; iOrigin < nExclOrigins; iOrigin++)
+          {
+            TH1F *hSliceOrigin = (TH1F *)h2M02vspTOrigin[iOrigin]->ProjectionX(Form("orig%d_%d", iOrigin, i), pTminbin, pTmaxbin);
+            AvoidLogYconflict(hSliceOrigin);
+            PM02vspTSignalContributions[i].New(hSliceOrigin, ExclusiveClusterOriginLabel(static_cast<ExclusiveClusterOrigin>(iOrigin)), -1, 2, originColors[iOrigin]);
+          }
+          PM02vspTSignalContributions[i].SetAxisLabel(("M02"));
+          PM02vspTSignalContributions[i].SetLegend(0.55, 0.9, 0.45, 0.9, true, 0.7);
+          PM02vspTSignalContributions[i].Plot(Form("%s/M02_pTmin%.1f_pTmax%.1f_SignalContributions.%s", mcOutputDir.Data(), SlicesPt.at(i), SlicesPt.at(i + 1), suffix), kFALSE, kTRUE);
+        }
+
+        PM02Grid.New(hM02vspTSlice[i], "All");
+        PM02Grid.New(hM02vspTSliceSignal[i], "Signal");
+        PM02Grid.New(hM02vspTSliceBackground[i], "Background");
+        PM02Grid.NextPad(Form("%.1f < #it{p}_{T} (GeV/c) < %.1f", SlicesPt.at(i), SlicesPt.at(i + 1)));
+      }
+      PM02Grid.SetLegend(0.1, 0.9, 0.1, 0.4);
+      PM02Grid.NewLatex(0.9, 0.9, legendHeader, StdTextSize * 0.5, 0.06 * 1.8);
+      PM02Grid.Plot(Form("%s/M02_SignalBackgroundSig_Grid.%s", mcOutputDir.Data(), suffix), kFALSE, kFALSE);
+
+      if (originsOk)
+      {
+        Plotting1D PPtOrigins;
+        for (int iOrigin = 0; iOrigin < nExclOrigins; iOrigin++)
+        {
+          AvoidLogYconflict(hPtOrigin[iOrigin]);
+          PPtOrigins.New(hPtOrigin[iOrigin], ExclusiveClusterOriginLabel(static_cast<ExclusiveClusterOrigin>(iOrigin)), -1, 2, originColors[iOrigin]);
+        }
+        PPtOrigins.SetAxisLabel("#bf{#it{p}_{T} (GeV/#it{c})}", "#bf{N}");
+        PPtOrigins.SetLegend(0.5, 0.9, 0.5, 0.9, true, 0.7);
+        PPtOrigins.NewLatex(0.8, 0.9, legendHeader);
+        PPtOrigins.Plot(Form("%s/PtSignalContributions.%s", mcOutputDir.Data(), suffix), kFALSE, kTRUE);
+      }
+    }
 
     //
   }
@@ -2007,6 +2114,8 @@ void plotHistosFromTree(TString AnalysisDirectory, bool isDebugRun = false, TStr
   else WARN("Dir Gammas not found. Skipping");
   if(dIsoGammas) plotGammas(dIsoGammas, "IsoGammas", optns);
   else WARN("Dir IsoGammas not found. Skipping");
+  if (optns.isMC)
+    plotPhotonMCEfficiency(dGammas, dIsoGammas, optns);
   if(dTriggerPhotonsSignal) plotGammas(dTriggerPhotonsSignal, "TriggerPhotonsSignal", optns);
   else WARN("Dir TriggerPhotonsSignal not found. Skipping");
   if(dTriggerPhotonsReference) plotGammas(dTriggerPhotonsReference, "TriggerPhotonsReference", optns);
