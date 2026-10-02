@@ -1,0 +1,29 @@
+doMakeHistos: true
+doPlotting: true
+haddThreads: 24
+nParallelJobsPerVar: 30
+doIsoGamma: true
+doJets: true
+doSubstructure: true
+doGGPi0: false
+domPi0: true
+doAnalysisExclGammaJet: false
+doPlottingExclGammaJet: false
+doCombineExclGammaJet: false
+doPurity: true
+doPlottingPurity: true
+Run3MC_LHC23k4i_MBMC:
+  isMC: true
+  isPP: true
+  path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D_MC/0001_LHC23k4i_MBMC/converted
+  label: "Run3MC_LHC23k4i_MBMC"
+  trainconfigs:
+    # MB MC: no pt-hat outlier rejection cuts needed
+    Run3: Standard,JetRadius_R02,JetRadius_R03
+
+# Settings to be used for comination of excl. gamma jets
+combineExclGammaJet:
+  dataset: Run3MC_LHC23k4i_MBMC
+  jetRadiusFolders: Standard,JetRadius_R02,JetRadius_R03,JetRadius_R05,JetRadius_R06
+  centralityFolders: Run3-0-10,Run3-10-30,Run3-30-50,Run3-50-90
+  outputFolder: ExclGammaJetCombined

@@ -30,7 +30,7 @@ Run3MC_LHC26b9_GJMC:
     # Run3-0-90: Standard,NoOccupancyCut,JetRadius_R02,JetRadius_R03,JetRadius_R05,JetRadius_R06,JetRadius_R04_PerpCone,R02_SigTTVariation1,R02_SigTTVariation2,R02_SigTTVariation3,JetRadius_R02_RestrictedAcceptance
 
     # Standard cuts
-    Run3: Standard,JetRadius_R02,JetRadius_R03
+    Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03
 
     # EMC only
     # Run3-0-10: Cluster_Acceptance_EMC_Only_R02,Cluster_Acceptance_EMC_Only_R03,Cluster_Acceptance_EMC_Only_R04,Cluster_Acceptance_EMC_Only_R05,Cluster_Acceptance_EMC_Only_R06

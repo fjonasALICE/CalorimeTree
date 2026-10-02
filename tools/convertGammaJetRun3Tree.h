@@ -24,6 +24,7 @@ Int_t fBuffer_occupancy;
 // MC event properties
 Float_t fBuffer_mc_event_weight;
 Float_t fBuffer_mc_event_rho;
+Float_t fBuffer_mc_event_pthat;
 Bool_t fBuffer_mc_event_ismultipleassigned;
 
 // jet

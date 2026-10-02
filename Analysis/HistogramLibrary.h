@@ -15,13 +15,14 @@ TDirectory *DefineEventHistograms(TFile *f, GlobalOptions optns)
   // TODO: add software triggers
   TDirectory *dir = f->mkdir("Events");
   dir->cd();
-  TH1F *hNEvents = new TH1F("hNEvents", "hNEvents", 6, -0.5, 5.5);
+  TH1F *hNEvents = new TH1F("hNEvents", "hNEvents", 7, -0.5, 6.5);
   hNEvents->GetXaxis()->SetBinLabel(1, "All");
   hNEvents->GetXaxis()->SetBinLabel(2, "kTVXinEMC");
   hNEvents->GetXaxis()->SetBinLabel(3, "kEMC7");
   hNEvents->GetXaxis()->SetBinLabel(4, "kDMC7");
   hNEvents->GetXaxis()->SetBinLabel(5, "Fulfill Occupancy");
   hNEvents->GetXaxis()->SetBinLabel(6, "Selected");
+  hNEvents->GetXaxis()->SetBinLabel(7, "Pass pT-hat");
 
   return dir;
 }
@@ -39,13 +40,14 @@ TDirectory *DefineEventQAHistograms(TFile *f, GlobalOptions optns)
   setExpArray(weightBinning, nWeightBins + 1, 1E-9, 1E-2);
   TH1F *hWeights = new TH1F("hWeights", "hWeights;Weight", nWeightBins, weightBinning);
 
-  TH1F *hNEventswoWeights = new TH1F("hNEventswoWeights", "hNEventswoWeights", 6, -0.5, 5.5);
+  TH1F *hNEventswoWeights = new TH1F("hNEventswoWeights", "hNEventswoWeights", 7, -0.5, 6.5);
   hNEventswoWeights->GetXaxis()->SetBinLabel(1, "All");
   hNEventswoWeights->GetXaxis()->SetBinLabel(2, "kTVXinEMC");
   hNEventswoWeights->GetXaxis()->SetBinLabel(3, "kEMC7");
   hNEventswoWeights->GetXaxis()->SetBinLabel(4, "kDMC7");
   hNEventswoWeights->GetXaxis()->SetBinLabel(5, "Fulfill Occupancy");
   hNEventswoWeights->GetXaxis()->SetBinLabel(6, "Selected");
+  hNEventswoWeights->GetXaxis()->SetBinLabel(7, "Pass pT-hat");
 
   THnSparseF* hCentralityRhoMultiplicity = new THnSparseF("hCentralityRhoMultiplicity", "hCentralityRhoMultiplicity", 3, new int[3]{100, 200, 500}, new double[3]{0, 0, 0}, new double[3]{100, 100, 20000});
   hCentralityRhoMultiplicity->GetAxis(0)->SetTitle("Centrality");
@@ -62,6 +64,14 @@ TDirectory *DefineEventQAHistograms(TFile *f, GlobalOptions optns)
   hOccupancyCentrality->GetXaxis()->SetTitle("Centrality");
   hOccupancyCentrality->GetYaxis()->SetTitle("Occupancy");
   dir->Add(hOccupancyCentrality);
+
+  TH1F* hLeadingJetPtOverPtHat = new TH1F("hLeadingJetPtOverPtHat", "hLeadingJetPtOverPtHat;#it{p}_{T}^{leading jet}/#hat{p}_{T};Counts", 250, 0, 25);
+  hLeadingJetPtOverPtHat->Sumw2();
+  dir->Add(hLeadingJetPtOverPtHat);
+
+  TH1F* hLeadingPLJetPtOverPtHat = new TH1F("hLeadingPLJetPtOverPtHat", "hLeadingPLJetPtOverPtHat;#it{p}_{T}^{leading PL jet}/#hat{p}_{T};Counts", 250, 0, 25);
+  hLeadingPLJetPtOverPtHat->Sumw2();
+  dir->Add(hLeadingPLJetPtOverPtHat);
 
 
   return dir;
@@ -96,8 +106,14 @@ TDirectory *DefineIsoGammaHistograms(TFile *f, std::string dirname, GlobalOption
 
     TH1F *hGammaGenPtSignalInAcc = new TH1F("hGammaGenPtSignalInAcc", "hGammaGenPtSignalInAcc", 1000, 0., 100.);
     hGammaGenPtSignalInAcc->Sumw2();
+    TH1F *hGammaGenPtPhotonInAcc = new TH1F("hGammaGenPtPhotonInAcc", "hGammaGenPtPhotonInAcc", 1000, 0., 100.);
+    hGammaGenPtPhotonInAcc->Sumw2();
     TH1F *hIsoGammaMCPtSignal = new TH1F("hIsoGammaMCPtSignal", "hIsoGammaMCPtSignal", 1000, 0., 100.);
     hIsoGammaMCPtSignal->Sumw2();
+    TH1F *hIsoGammaRecPtSignal = new TH1F("hIsoGammaRecPtSignal", "hIsoGammaRecPtSignal", 1000, 0., 100.);
+    hIsoGammaRecPtSignal->Sumw2();
+    TH2F *hIsoGammaRecPtVsMCPtSignal = new TH2F("hIsoGammaRecPtVsMCPtSignal", "hIsoGammaRecPtVsMCPtSignal;#it{p}_{T}^{true} (GeV/#it{c});#it{p}_{T}^{rec} (GeV/#it{c})", 1000, 0., 100., 1000, 0., 100.);
+    hIsoGammaRecPtVsMCPtSignal->Sumw2();
   }
 
   int nBins[3] = {1000, 200, 2000};
@@ -163,6 +179,28 @@ TDirectory *DefineIsoGammaQAHistograms(TFile *f, std::string dirname, GlobalOpti
   hpTSpectrumLossFromIndividualCuts->GetXaxis()->SetBinLabel(9, "Exotic");
   hpTSpectrumLossFromIndividualCuts->GetXaxis()->SetBinLabel(10, "M_{02}");
   hpTSpectrumLossFromIndividualCuts->GetXaxis()->SetBinLabel(11, "#it{p}_{T}^{iso}");
+
+  // True-pT cut flow for photon efficiencies. Only the photon selection writes these
+  // (IsoGammaCuts is constructed with IsoGammaQA). y is MCClusterPt, same binning as
+  // the generator spectra so the efficiency ratio can be rebinned onto analysis bins.
+  if (optns.isMC && dirname == "IsoGammaQA")
+  {
+    auto defineMCPtCutFlow = [](const char *name, TH2F *hLabels) {
+      TH2F *h = new TH2F(name, name, 11, -0.5, 10.5, 1000, 0., 100.);
+      h->Sumw2();
+      h->GetYaxis()->SetTitle("#it{p}_{T}^{true} (GeV/#it{c})");
+      for (int ib = 1; ib <= hLabels->GetNbinsX(); ib++)
+        h->GetXaxis()->SetBinLabel(ib, hLabels->GetXaxis()->GetBinLabel(ib));
+    };
+    defineMCPtCutFlow("hTruePhotonMCPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+    defineMCPtCutFlow("hTruePhotonNoConvMCPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+    defineMCPtCutFlow("hPromptIsoGenMCPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+    defineMCPtCutFlow("hPromptIsoGenNoConvMCPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+    defineMCPtCutFlow("hTruePhotonMCRecPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+    defineMCPtCutFlow("hTruePhotonNoConvMCRecPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+    defineMCPtCutFlow("hPromptIsoGenMCRecPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+    defineMCPtCutFlow("hPromptIsoGenNoConvMCRecPtAfterCuts", hpTSpectraAfterSubsequentCuts);
+  }
 
   TH1F *hIsoGammaIsoCharged = new TH1F("hIsoGammaIsoCharged", "hIsoGammaIsoCharged", 100, 0, 200);
   TH1F *hIsoGammaIsoChargedCorrected = new TH1F("hIsoGammaIsoChargedCorrected", "hIsoGammaIsoChargedCorrected", 100, -10, 30);
@@ -347,6 +385,25 @@ TDirectory *DefineJetQAHistograms(TFile *f, std::string dirname, GlobalOptions o
     TH2F *hDLJetPVsPLJetP = new TH2F("hDLJetPVsPLJetP", "hPt;#it{p}_{T}^{DL Jet} (GeV/#it{c});#it{p}_{T}^{PL Jet} (GeV/#it{c})", 1000, 0., 100., 1000, 0., 100.);
     TH2F *hDLJetPxVsPLJetPx = new TH2F("hDLJetPxVsPLJetPx", "hPx;#it{p}_{x}^{DL Jet} (GeV/#it{c});#it{p}_{x}^{PL Jet} (GeV/#it{c})", 1000, 0., 100., 1000, 0., 100.);
     TH2F *hDLJetPyVsPLJetPy = new TH2F("hDLJetPyVsPLJetPy", "hPx;#it{p}_{y}^{DL Jet} (GeV/#it{c});#it{p}_{y}^{PL Jet} (GeV/#it{c})", 1000, 0., 100., 1000, 0., 100.);
+
+    // ------------------> DL<->PL jet matching QA
+    const int nBinsMatchPt = 200;
+    const double matchPtMin = 0.;
+    const double matchPtMax = 200.;
+
+    TH1F *hJetMatchingDeltaR = new TH1F("hJetMatchingDeltaR", "hJetMatchingDeltaR;#Delta R(DL jet, matched PL jet)", 100, 0., 1.);
+    hJetMatchingDeltaR->Sumw2();
+
+    TH2F *hJetMatchingDeltaRvsPLJetPt = new TH2F("hJetMatchingDeltaRvsPLJetPt", "hJetMatchingDeltaRvsPLJetPt;#it{p}_{T}^{PL Jet} (GeV/#it{c});#Delta R(DL jet, matched PL jet)", nBinsMatchPt, matchPtMin, matchPtMax, 100, 0., 1.);
+    hJetMatchingDeltaRvsPLJetPt->Sumw2();
+
+    // dEta/dPhi of the matched DL jet relative to its PL jet, differential in PL jet pT
+    THnSparseF *hJetMatchingDEtaDPhiPLJetPt = new THnSparseF("hJetMatchingDEtaDPhiPLJetPt", "hJetMatchingDEtaDPhiPLJetPt", 3, new int[3]{100, 100, nBinsMatchPt}, new double[3]{-0.5, -0.5, matchPtMin}, new double[3]{0.5, 0.5, matchPtMax});
+    hJetMatchingDEtaDPhiPLJetPt->GetAxis(0)->SetTitle("#Delta#eta = #eta_{DL}-#eta_{PL}");
+    hJetMatchingDEtaDPhiPLJetPt->GetAxis(1)->SetTitle("#Delta#phi = #phi_{DL}-#phi_{PL}");
+    hJetMatchingDEtaDPhiPLJetPt->GetAxis(2)->SetTitle("#it{p}_{T}^{PL Jet} (GeV/#it{c})");
+    hJetMatchingDEtaDPhiPLJetPt->Sumw2();
+    dir->Add(hJetMatchingDEtaDPhiPLJetPt);
   }
 
   return dir;
@@ -577,7 +634,11 @@ void fillHistograms(std::vector<Cluster> obj, Event evt,TDirectory *dir, TDirect
         ((TH1F *)dir->FindObject("hIsoGammaESignal"))->Fill(obj.at(i).E, eventWeight);
         ((THnSparseF *)dir->FindObject("hIsoGammaIsovsM02vsPtSignal"))->Fill(obj.at(i).IsoChargedCorrected, obj.at(i).M02, obj.at(i).Pt(), eventWeight);
         if (obj.at(i).MCClusterPt >= 0.f)
+        {
           ((TH1F *)dir->FindObject("hIsoGammaMCPtSignal"))->Fill(obj.at(i).MCClusterPt, eventWeight);
+          ((TH1F *)dir->FindObject("hIsoGammaRecPtSignal"))->Fill(obj.at(i).Pt(), eventWeight);
+          ((TH2F *)dir->FindObject("hIsoGammaRecPtVsMCPtSignal"))->Fill(obj.at(i).MCClusterPt, obj.at(i).Pt(), eventWeight);
+        }
       }
       else
       {
@@ -727,10 +788,30 @@ void fillHistograms(std::vector<PLJet> PLJets, std::vector<DLJet> DLJets, TDirec
   // matching (but seen from detector level jets point of view)
   for (unsigned long i = 0; i < DLJets.size(); i++)
   {
-    if (DLJets.at(i).MatchedPLJet != nullptr)
+    PLJet *matchedPLJet = DLJets.at(i).MatchedPLJet;
+    if (matchedPLJet != nullptr)
     {
-      ((TH2F *)dir->FindObject("hDLJetPtVsPLJetPt"))->Fill(DLJets.at(i).MatchedPLJet->Pt(), DLJets.at(i).Pt(), eventWeight);
-      ((TH2F *)dir->FindObject("hDLSubPLDivPLJetPtVsPLJetPt"))->Fill((DLJets.at(i).MatchedPLJet->Pt() - DLJets.at(i).Pt()) / DLJets.at(i).Pt(), DLJets.at(i).Pt(), eventWeight);
+      ((TH2F *)dir->FindObject("hDLJetPtVsPLJetPt"))->Fill(matchedPLJet->Pt(), DLJets.at(i).Pt(), eventWeight);
+      ((TH2F *)dir->FindObject("hDLSubPLDivPLJetPtVsPLJetPt"))->Fill((matchedPLJet->Pt() - DLJets.at(i).Pt()) / DLJets.at(i).Pt(), DLJets.at(i).Pt(), eventWeight);
+
+      // DL<->PL matching QA: use DLJet::MatchedPLJet directly (this is filled by mapPLtoDLjets;
+      // PLJet::ClosestDLJet, used by the dead code below, is never populated).
+      if (optns.doQA && QAdir)
+      {
+        float dEta = DLJets.at(i).Eta() - matchedPLJet->Eta();
+        float dPhi = TVector2::Phi_mpi_pi(DLJets.at(i).Phi() - matchedPLJet->Phi());
+        float deltaR = TMath::Sqrt(dEta * dEta + dPhi * dPhi);
+
+        ((TH1F *)QAdir->FindObject("hJetMatchingDeltaR"))->Fill(deltaR, eventWeight);
+        ((TH2F *)QAdir->FindObject("hJetMatchingDeltaRvsPLJetPt"))->Fill(matchedPLJet->Pt(), deltaR, eventWeight);
+        double coordsMatch[3] = {dEta, dPhi, matchedPLJet->Pt()};
+        ((THnSparseF *)QAdir->FindObject("hJetMatchingDEtaDPhiPLJetPt"))->Fill(coordsMatch, eventWeight);
+
+        // axis convention of these two histograms is X=DL, Y=PL (see their titles)
+        ((TH2F *)QAdir->FindObject("hDLJetPVsPLJetP"))->Fill(DLJets.at(i).P(), matchedPLJet->P(), eventWeight);
+        ((TH2F *)QAdir->FindObject("hDLJetPxVsPLJetPx"))->Fill(fabs(DLJets.at(i).Px()), fabs(matchedPLJet->Px()), eventWeight);
+        ((TH2F *)QAdir->FindObject("hDLJetPyVsPLJetPy"))->Fill(fabs(DLJets.at(i).Py()), fabs(matchedPLJet->Py()), eventWeight);
+      }
     }
   }
   if (optns.doQA)
@@ -744,12 +825,6 @@ void fillHistograms(std::vector<PLJet> PLJets, std::vector<DLJet> DLJets, TDirec
       ((TH1F *)QAdir->FindObject("hPLJetArea"))->Fill(PLJets.at(i).Area, eventWeight);
       ((TH1F *)QAdir->FindObject("hPLJetNPart"))->Fill(PLJets.at(i).NPart, eventWeight);
       ((TH2F *)QAdir->FindObject("hPLJetEtaPhi"))->Fill(PLJets.at(i).Eta(), PLJets.at(i).Phi(), eventWeight);
-      // if (PLJets.at(i).ClosestDLJet != nullptr)
-      // {
-      //   ((TH2F *)QAdir->FindObject("hDLJetPVsPLJetP"))->Fill(PLJets.at(i).ClosestDLJet->P(), PLJets.at(i).P(), eventWeight);
-      //   ((TH2F *)QAdir->FindObject("hDLJetPxVsPLJetPx"))->Fill(fabs(PLJets.at(i).ClosestDLJet->Px()), fabs(PLJets.at(i).Px()), eventWeight);
-      //   ((TH2F *)QAdir->FindObject("hDLJetPyVsPLJetPy"))->Fill(fabs(PLJets.at(i).ClosestDLJet->Py()), fabs(PLJets.at(i).Py()), eventWeight);
-      // }
     }
   }
 }
@@ -944,6 +1019,12 @@ void fillHistograms(T obj, TDirectory *dir, TDirectory *QAdir, float eventWeight
     {
       ((TH1F *)dir->FindObject("hGammaGenEAcceptanceCut"))->Fill(obj.at(i).E, eventWeight);
       ((TH1F *)dir->FindObject("hGammaGenPtAcceptanceCut"))->Fill(obj.at(i).Pt(), eventWeight);
+      if (obj.at(i).PdgCode == 22)
+      {
+        TH1F *hPhotonInAcc = (TH1F *)dir->FindObject("hGammaGenPtPhotonInAcc");
+        if (hPhotonInAcc)
+          hPhotonInAcc->Fill(obj.at(i).Pt(), eventWeight);
+      }
       if (GammaGenCuts.isSignal(obj.at(i)))
         ((TH1F *)dir->FindObject("hGammaGenPtSignalInAcc"))->Fill(obj.at(i).Pt(), eventWeight);
     }

@@ -121,6 +121,7 @@ public:
   }
   // MC properties
   float weight = 1.;
+  float pthat = -1.;
 };
 
 Event::Event(TreeBuffer tree, GlobalOptions optns)
@@ -139,6 +140,7 @@ Event::Event(TreeBuffer tree, GlobalOptions optns)
     if (optns.isMC)
     {
       weight = tree.Event_Weight;
+      pthat = tree.Event_PtHat;
     }
     break;
   case kRun3Tree:
@@ -150,6 +152,7 @@ Event::Event(TreeBuffer tree, GlobalOptions optns)
     if (optns.isMC)
     {
       weight = tree.Event_Weight;
+      pthat = tree.Event_PtHat;
     }
     break;
   case kBerkeleyTree:
@@ -499,6 +502,13 @@ public:
   float PerpConeRho = 0;
   bool isInJetAcceptance(float JetEtaPhiMinMax[2][2]);
   PLJet *MatchedPLJet = nullptr;
+  // Position of this jet in the per-event flat tree arrays (tree.Jet_*), i.e. the
+  // "iJet" loop index in saveJetsFromEventInVector. The tree mixes all analyzed jet
+  // radii into one flat per-event array, so this differs from this jet's position
+  // in the radius-filtered DLJets vector whenever an earlier-listed radius was
+  // skipped. MCJet_MatchedJetIndexGeo is indexed against that flat array, so
+  // mapPLtoDLjets must use this, not the DLJets vector index. Set at push_back time.
+  int RawTreeIndex = -1;
 };
 
 void saveJetsFromEventInVector(TreeBuffer tree, std::vector<DLJet> &Jets, GlobalOptions optns, float R)
@@ -514,6 +524,7 @@ void saveJetsFromEventInVector(TreeBuffer tree, std::vector<DLJet> &Jets, Global
       jet.Area = tree.Jet_Area->at(iJet);
       jet.Nch = tree.Jet_Nch->at(iJet);
       jet.Nclus = tree.Jet_Nclus->at(iJet);
+      jet.RawTreeIndex = iJet;
       Jets.push_back(jet);
     }
     else if (optns.TreeFormat == kRun3Tree)
@@ -527,6 +538,7 @@ void saveJetsFromEventInVector(TreeBuffer tree, std::vector<DLJet> &Jets, Global
       jet.LeadingTrackPt = tree.Jet_LeadingTrackPt->at(iJet);
       jet.PerpConeRho = tree.Jet_PerpConeRho->at(iJet);
       jet.Radius = tree.Jet_Radius->at(iJet);
+      jet.RawTreeIndex = iJet;
 
       if (optns.doSubstructure)
       {
@@ -662,28 +674,32 @@ void mapPLtoDLjets(TreeBuffer tree,std::vector<DLJet> &DLJets, std::vector<PLJet
 
   // loop over DL jets and find the matched PL jet
   for (int iDLJet = 0; iDLJet < (int)DLJets.size(); iDLJet++){
-     // to get the geometric matched info, pull the index from the tree.MCJet_MatchedJetIndexGeo vector
+     // to get the geometric matched info, pull the index from the tree.MCJet_MatchedJetIndexGeo vector.
+     // MCJet_MatchedJetIndexGeo is indexed against the per-event flat tree array (tree.Jet_*), which
+     // mixes all analyzed jet radii together — NOT against the radius-filtered DLJets vector. So we
+     // must use each DLJet's stored RawTreeIndex (its position in that flat array), not iDLJet.
+     int rawIndex = DLJets.at(iDLJet).RawTreeIndex;
      if (!tree.MCJet_MatchedJetIndexGeo)
      {
-       FATAL(Form("PL<->DL matching crash diagnostics: MCJet_MatchedJetIndexGeo is null (iDLJet=%d, DLJets=%lu, PLJets=%lu)",
-                  iDLJet, DLJets.size(), PLJets.size()))
+       FATAL(Form("PL<->DL matching crash diagnostics: MCJet_MatchedJetIndexGeo is null (iDLJet=%d, rawIndex=%d, DLJets=%lu, PLJets=%lu)",
+                  iDLJet, rawIndex, DLJets.size(), PLJets.size()))
      }
-     if (iDLJet >= (int)tree.MCJet_MatchedJetIndexGeo->size())
+     if (rawIndex < 0 || rawIndex >= (int)tree.MCJet_MatchedJetIndexGeo->size())
      {
-       FATAL(Form("PL<->DL matching crash diagnostics: iDLJet=%d out of range for matched-index vector size=%lu (DLJets=%lu, PLJets=%lu)",
-                  iDLJet, tree.MCJet_MatchedJetIndexGeo->size(), DLJets.size(), PLJets.size()))
+       FATAL(Form("PL<->DL matching crash diagnostics: rawIndex=%d out of range for matched-index vector size=%lu (iDLJet=%d, DLJets=%lu, PLJets=%lu)",
+                  rawIndex, tree.MCJet_MatchedJetIndexGeo->size(), iDLJet, DLJets.size(), PLJets.size()))
      }
-     int matchedJetIndexGeo = tree.MCJet_MatchedJetIndexGeo->at(iDLJet);
+     int matchedJetIndexGeo = tree.MCJet_MatchedJetIndexGeo->at(rawIndex);
      if (matchedJetIndexGeo == -1) // No matched PL jet was found for this DL jet
        continue;
      if (matchedJetIndexGeo < 0 || matchedJetIndexGeo >= (int)PLJets.size())
      {
-       FATAL(Form("PL<->DL matching crash diagnostics: matchedJetIndexGeo=%d invalid for PLJets size=%lu (iDLJet=%d, matchedVecSize=%lu, DLJets=%lu)",
-                  matchedJetIndexGeo, PLJets.size(), iDLJet, tree.MCJet_MatchedJetIndexGeo->size(), DLJets.size()))
+       FATAL(Form("PL<->DL matching crash diagnostics: matchedJetIndexGeo=%d invalid for PLJets size=%lu (iDLJet=%d, rawIndex=%d, matchedVecSize=%lu, DLJets=%lu)",
+                  matchedJetIndexGeo, PLJets.size(), iDLJet, rawIndex, tree.MCJet_MatchedJetIndexGeo->size(), DLJets.size()))
      }
      // set tha match of that DL jet (this is other way around compared to how things were in run2 tree)
      DLJets.at(iDLJet).MatchedPLJet = &PLJets.at(matchedJetIndexGeo);
-     
+
 
   }
 }

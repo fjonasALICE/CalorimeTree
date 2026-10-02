@@ -2,6 +2,7 @@ import yaml
 import subprocess
 import os
 import re
+import shlex
 import pathlib
 import sys
 import argparse
@@ -115,7 +116,7 @@ def clear_logs():
             if file.endswith("CutsAnalysis.log"):
                 os.remove(os.path.join(root, file))
 
-def hadd_root_files(input_folder, output_file):
+def hadd_root_files(input_folder, output_file, hadd_threads):
     # Collect all ROOT files in the given folder
     root_files = [f for f in os.listdir(input_folder) if (f.startswith('HistosFromTree_') and f.endswith('.root'))]
     if not root_files:
@@ -124,9 +125,9 @@ def hadd_root_files(input_folder, output_file):
     # Create the full paths for the ROOT files
     root_files = [os.path.join(input_folder, f) for f in root_files]
     log.info(f"Hadding files: {root_files}")
-    command = ['hadd', '-f', '-O', '-j', '6', output_file] + root_files
+    command = ['hadd', '-f', '-O', '-j', str(hadd_threads), output_file] + root_files
 
-    # Run without pipe capture so hadd can stream output freely and use all 6 cores
+    # Run without pipe capture so hadd can stream output freely and use selected cores
     result = subprocess.run(command)
 
     if result.returncode != 0:
@@ -184,6 +185,7 @@ def run_multiple_macros(jobs , runOptions):
     doPlottingExclGammaJet = runOptions['doPlottingExclGammaJet']
     doPurity = runOptions['doPurity']
     doPlottingPurity = runOptions['doPlottingPurity']
+    haddThreads = runOptions.get('haddThreads', max(1, os.cpu_count() or 1))
     configPath = runOptions.get('configPath', 'RunConfig.yaml')
     nodelist = runOptions.get('nodelist', None)
     nodelist_opt = f'--nodelist={nodelist} ' if nodelist else ''
@@ -263,7 +265,11 @@ def run_multiple_macros(jobs , runOptions):
     # ----------------------------------------------------------------
     for dataset, trainconfig, cut, nSplit, _ in job_info:
         if doMakeHistos:
-            hadd_root_files(f'{dataset}/{trainconfig}/{cut}', f'{dataset}/{trainconfig}/{cut}/HistosFromTree.root')
+            hadd_root_files(
+                f'{dataset}/{trainconfig}/{cut}',
+                f'{dataset}/{trainconfig}/{cut}/HistosFromTree.root',
+                haddThreads
+            )
         if doPurity:
             command = f'srun --partition=short {nodelist_opt}--job-name=ctp --output={dataset}/{trainconfig}/{cut}/log_Purity_CutsAnalysis.log root -b -q ./Analysis/calculatePurity\_C.so\(\\"{dataset}/{trainconfig}/{cut}\\"\,0\,\\"{configPath}\\"\)'
             result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -493,6 +499,99 @@ def run_debug(doPlotting, doAnalysisExclGammaJet, doPlottingExclGammaJet, doPuri
 def run_combineExclGammaJet(analysis_directory, config_yaml):
     process = subprocess.run(f'root -x -q -b ./Analysis/combineExclGammaJet.C\(\\"{analysis_directory}\\"\,\\"{config_yaml}\\"\)', shell=True, check=True)
 
+def _parse_cut_list(cut_spec, cuts_config):
+    if cut_spec == 'disabled':
+        return set()
+    if cut_spec == 'full':
+        return set(cuts_config.keys())
+    return {cut.strip() for cut in str(cut_spec).split(',') if cut.strip()}
+
+def _dataset_has_trainconfig_and_cut(analysis_config, cuts_config, dataset_name, trainconfig, cut_name):
+    dataset_config = analysis_config.get(dataset_name)
+    if not isinstance(dataset_config, dict) or 'trainconfigs' not in dataset_config:
+        raise RuntimeError(f'Dataset "{dataset_name}" is not defined in the run config.')
+    if trainconfig not in dataset_config['trainconfigs']:
+        raise RuntimeError(f'Trainconfig "{trainconfig}" is not defined for dataset "{dataset_name}".')
+    available_cuts = _parse_cut_list(dataset_config['trainconfigs'][trainconfig], cuts_config)
+    if not available_cuts:
+        raise RuntimeError(f'Dataset "{dataset_name}" trainconfig "{trainconfig}" is disabled in the run config.')
+    if cut_name not in available_cuts:
+        raise RuntimeError(
+            f'Cut "{cut_name}" is not enabled for dataset "{dataset_name}" trainconfig "{trainconfig}". '
+            f'Enabled cuts: {sorted(available_cuts)}'
+        )
+
+def _histos_from_tree_path(dataset_name, trainconfig, cut_name):
+    return f"{dataset_name}/{trainconfig}/{cut_name}/HistosFromTree.root"
+
+def run_correct_results(analysis_config, cuts_config, do_correct_results, nodelist=None):
+    if not do_correct_results:
+        return
+    correct_results_cfg = analysis_config.get('correctResults', None)
+    if not correct_results_cfg:
+        log.warning("doCorrectResults=true but no correctResults section found. Skipping correction jobs.")
+        return
+
+    jobs = correct_results_cfg.get('jobs', []) if isinstance(correct_results_cfg, dict) else []
+    if not isinstance(jobs, list):
+        raise RuntimeError('correctResults.jobs must be a list of job definitions.')
+    if len(jobs) == 0:
+        log.warning("correctResults.jobs is empty. Nothing to run.")
+        return
+
+    nodelist_opt = f'--nodelist={nodelist} ' if nodelist else ''
+    for idx, job in enumerate(jobs):
+        if not isinstance(job, dict):
+            raise RuntimeError(f"correctResults.jobs[{idx}] must be a dictionary.")
+
+        name = job.get('name', f'correctResultsJob{idx + 1}')
+        data_dataset = job.get('dataDataset', None)
+        mc_dataset = job.get('mcDataset', None)
+        trainconfig = job.get('trainconfig', 'Run3')
+        shared_cut = job.get('cut', 'Standard')
+        data_cut = job.get('dataCut', shared_cut)
+        mc_cut = job.get('mcCut', shared_cut)
+        output_dir = job.get('outputFolder', f'correctResults/{name}')
+        qa_dir = job.get('qaDir', 'ClusterQA')
+        m02_hist_name = job.get('m02HistName', 'hIsoGammaM02pT')
+
+        if not data_dataset or not mc_dataset:
+            raise RuntimeError(
+                f'correctResults job "{name}" requires dataDataset and mcDataset.'
+            )
+
+        _dataset_has_trainconfig_and_cut(analysis_config, cuts_config, data_dataset, trainconfig, data_cut)
+        _dataset_has_trainconfig_and_cut(analysis_config, cuts_config, mc_dataset, trainconfig, mc_cut)
+
+        data_histos_path = _histos_from_tree_path(data_dataset, trainconfig, data_cut)
+        mc_histos_path = _histos_from_tree_path(mc_dataset, trainconfig, mc_cut)
+        for hist_path in [data_histos_path, mc_histos_path]:
+            if not os.path.isfile(hist_path):
+                raise RuntimeError(
+                    f'correctResults job "{name}" cannot find required file "{hist_path}". '
+                    f'Run the histogram production step first.'
+                )
+
+        os.makedirs(output_dir, exist_ok=True)
+        macro_expr = (
+            f'./Analysis/correctResults.C("{data_histos_path}","{mc_histos_path}",'
+            f'"{output_dir}","{qa_dir}","{m02_hist_name}")'
+        )
+        command = f"root -b -q '{macro_expr}'"
+        if nodelist:
+            command = (
+                f'srun --partition=short {nodelist_opt}--job-name=ct_correct_{idx + 1} '
+                f'--output={shlex.quote(output_dir)}/log_correctResults_CutsAnalysis.log {command}'
+            )
+
+        log.info(f'Running correctResults job "{name}" for {data_dataset} ({data_cut}) vs {mc_dataset} ({mc_cut}) ({trainconfig})')
+        result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if result.returncode != 0:
+            log.error(result.stdout)
+            log.error(result.stderr)
+            raise RuntimeError(f'correctResults job "{name}" failed')
+        log.info(f'Finished correctResults job "{name}". QA plots written to {output_dir}')
+
 # Function to parse command line arguments
 def parse_args():
     parser = argparse.ArgumentParser(description='Script for processing datasets.')
@@ -521,8 +620,20 @@ def main():
     doAnalysisExclGammaJet = analysis_config.get('doAnalysisExclGammaJet')
     doPlottingExclGammaJet = analysis_config.get('doPlottingExclGammaJet')
     doCombineExclGammaJet = analysis_config.get('doCombineExclGammaJet')
+    doCorrectResults = analysis_config.get('doCorrectResults', False)
     doPurity = analysis_config.get('doPurity', False)
     doPlottingPurity = analysis_config.get('doPlottingPurity', False)
+    default_hadd_threads = max(1, os.cpu_count() or 1)
+    hadd_threads = analysis_config.get('haddThreads', default_hadd_threads)
+    try:
+        hadd_threads = int(hadd_threads)
+    except (TypeError, ValueError):
+        log.warning(f"Invalid haddThreads value ({hadd_threads}), using default {default_hadd_threads}")
+        hadd_threads = default_hadd_threads
+    if hadd_threads < 1:
+        log.warning(f"Invalid haddThreads value ({hadd_threads}), using default {default_hadd_threads}")
+        hadd_threads = default_hadd_threads
+    log.info(f"Using {hadd_threads} threads for hadd merging.")
     # doMakeHistos controls makeHistosFromTree independently of the content flags.
     # Defaults to true when any content flag is set, but can be set to false explicitly
     # to skip tree-making and run only downstream steps (e.g. purity, plotting) on
@@ -531,7 +642,7 @@ def main():
                        bool(doIsoGamma or doJets or doGGPi0 or domPi0 or doSubstructure))
     log.info("Starting the analysis...")
     log.info("Detected options:")
-    log.info(f"doMakeHistos: {doMakeHistos} | doIsoGamma: {doIsoGamma} | doJets: {doJets} | doGGPi0: {doGGPi0} | domPi0: {domPi0} | doSubstructure: {doSubstructure} | doPlotting: {doPlotting} | doAnalysisExclGammaJet: {doAnalysisExclGammaJet} | doPlottingExclGammaJet: {doPlottingExclGammaJet} | doCombineExclGammaJet: {doCombineExclGammaJet} | doPurity: {doPurity} | doPlottingPurity: {doPlottingPurity}")
+    log.info(f"doMakeHistos: {doMakeHistos} | doIsoGamma: {doIsoGamma} | doJets: {doJets} | doGGPi0: {doGGPi0} | domPi0: {domPi0} | doSubstructure: {doSubstructure} | doPlotting: {doPlotting} | doAnalysisExclGammaJet: {doAnalysisExclGammaJet} | doPlottingExclGammaJet: {doPlottingExclGammaJet} | doCombineExclGammaJet: {doCombineExclGammaJet} | doCorrectResults: {doCorrectResults} | doPurity: {doPurity} | doPlottingPurity: {doPlottingPurity}")
     if args.nodelist:
         log.info(f"SLURM nodelist: {args.nodelist}")
 
@@ -574,11 +685,12 @@ def main():
     split_per_setting = {}
     jobs = []
 
-    for dataset, settings in analysis_config.items():
-        if not isinstance(settings, dict):
-            continue
-        if 'trainconfigs' not in settings:
-            continue
+    dataset_configs = {
+        dataset_name: dataset_cfg
+        for dataset_name, dataset_cfg in analysis_config.items()
+        if isinstance(dataset_cfg, dict) and 'trainconfigs' in dataset_cfg
+    }
+    for dataset, settings in dataset_configs.items():
         # Now we know this is actually a dataset
         inputdatapath = settings.get('path', None)
         for trainconfig, cut in settings['trainconfigs'].items():
@@ -647,8 +759,9 @@ def main():
                     if foundCut:
                         check_and_create_folder(f'{trainconfigdir}/{cut_name}')
                         jobs.append((dataset, trainconfig, cut_name, effective_nsplit))
-    runOptions = { 'doMakeHistos': doMakeHistos, 'doIsoGamma': doIsoGamma, 'doJets': doJets, 'doGGPi0': doGGPi0, 'domPi0': domPi0, 'doSubstructure': doSubstructure, 'doPlotting': doPlotting, 'doAnalysisExclGammaJet': doAnalysisExclGammaJet, 'doPlottingExclGammaJet': doPlottingExclGammaJet, 'doPurity': doPurity, 'doPlottingPurity': doPlottingPurity, 'nodelist': args.nodelist, 'configPath': args.config }
+    runOptions = { 'doMakeHistos': doMakeHistos, 'doIsoGamma': doIsoGamma, 'doJets': doJets, 'doGGPi0': doGGPi0, 'domPi0': domPi0, 'doSubstructure': doSubstructure, 'doPlotting': doPlotting, 'doAnalysisExclGammaJet': doAnalysisExclGammaJet, 'doPlottingExclGammaJet': doPlottingExclGammaJet, 'doPurity': doPurity, 'doPlottingPurity': doPlottingPurity, 'haddThreads': hadd_threads, 'nodelist': args.nodelist, 'configPath': args.config }
     run_multiple_macros(jobs,runOptions)
+    run_correct_results(analysis_config, cuts_config, doCorrectResults, args.nodelist)
 
     # combine excl gamma jet
     if doCombineExclGammaJet:

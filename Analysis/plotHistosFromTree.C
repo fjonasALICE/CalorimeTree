@@ -78,8 +78,8 @@ void plotEventQA(TDirectory* dEvent, TDirectory* dEventQA, GlobalOptions optns)
 {
   ENTER
 
-  const char *outputDir = Form("%s/EventQA", optns.analysisDirPath.Data());
-  createDirectory(outputDir);
+  TString outputDir = Form("%s/EventQA", optns.analysisDirPath.Data());
+  createDirectory(outputDir.Data());
 
   THnSparseF *hCentralityRhoMultiplicity = (THnSparseF *)dEventQA->Get("hCentralityRhoMultiplicity");
   TH1F* hCentrality = (TH1F*)hCentralityRhoMultiplicity->Projection(0);
@@ -87,6 +87,8 @@ void plotEventQA(TDirectory* dEvent, TDirectory* dEventQA, GlobalOptions optns)
   TH1F* hMultiplicity = (TH1F*)hCentralityRhoMultiplicity->Projection(2);
   TH1F* hOccupancy = (TH1F*)dEventQA->Get("hOccupancy");
   TH2F* hOccupancyCentrality = (TH2F*)dEventQA->Get("hOccupancyCentrality");
+  TH1F* hLeadingJetPtOverPtHat = (TH1F*)dEventQA->Get("hLeadingJetPtOverPtHat");
+  TH1F* hLeadingPLJetPtOverPtHat = (TH1F*)dEventQA->Get("hLeadingPLJetPtOverPtHat");
 
   TH1F* hNEvents = (TH1F*)dEvent->Get("hNEvents");
   TH1F* hNEventswoWeights = dEventQA ? (TH1F*)dEventQA->Get("hNEventswoWeights") : nullptr;
@@ -145,11 +147,11 @@ void plotEventQA(TDirectory* dEvent, TDirectory* dEventQA, GlobalOptions optns)
   };
 
   DrawBinLabelHist(hNEvents,
-                   Form("%s;%.2e accepted events", legendHeader.Data(), hNEvents->GetBinContent(6)),
-                   Form("%s/NEvents.%s", outputDir, suffix));
+                   Form("%s;%.2e accepted events", legendHeader.Data(), hNEvents->GetBinContent(hNEvents->GetNbinsX())),
+                   Form("%s/NEvents.%s", outputDir.Data(), suffix));
   DrawBinLabelHist(hNEventswoWeights,
                    legendHeader.Data(),
-                   Form("%s/NEventswoWeights.%s", outputDir, suffix));
+                   Form("%s/NEventswoWeights.%s", outputDir.Data(), suffix));
   
   
 
@@ -162,18 +164,18 @@ void plotEventQA(TDirectory* dEvent, TDirectory* dEventQA, GlobalOptions optns)
   PCentrality.New(hCentrality);
   PCentrality.SetAxisLabel("#bf{Centrality}", "#bf{Counts}");
   PCentrality.NewLatex(0.8,0.9,legendHeader);
-  PCentrality.Plot(Form("%s/Centrality.%s", outputDir, suffix),false, true);
+  PCentrality.Plot(Form("%s/Centrality.%s", outputDir.Data(), suffix),false, true);
 
   Plotting1D PRho;
   PRho.New(hRho);
   PRho.SetAxisLabel("#bf{#rho} (GeV/#it{c})", "#bf{Counts}");
-  PRho.Plot(Form("%s/Rho.%s", outputDir, suffix));
+  PRho.Plot(Form("%s/Rho.%s", outputDir.Data(), suffix));
 
   Plotting1D PMultiplicity;
   PMultiplicity.New(hMultiplicity);
   PMultiplicity.SetAxisLabel("#bf{Multiplicity}", "#bf{Counts}");
   PMultiplicity.NewLatex(0.8,0.9,legendHeader);
-  PMultiplicity.Plot(Form("%s/Multiplicity.%s", outputDir, suffix));
+  PMultiplicity.Plot(Form("%s/Multiplicity.%s", outputDir.Data(), suffix));
   
   TH2F* hRhoVsCentrality = (TH2F*)hCentralityRhoMultiplicity->Projection(1, 0);
   Plotting2D PRhoVsCentrality;
@@ -181,21 +183,21 @@ void plotEventQA(TDirectory* dEvent, TDirectory* dEventQA, GlobalOptions optns)
   PRhoVsCentrality.New(hRhoVsCentrality);
   PRhoVsCentrality.SetAxisLabel("#bf{Centrality (%)}", "#bf{#rho (GeV/#it{c})}");
   PRhoVsCentrality.NewLatex(0.8,0.9,legendHeader);
-  PRhoVsCentrality.Plot(Form("%s/RhoVsCentrality.%s", outputDir, suffix),false,false,true);
+  PRhoVsCentrality.Plot(Form("%s/RhoVsCentrality.%s", outputDir.Data(), suffix),false,false,true);
 
   TH2F* hRhoVsMultiplicity = (TH2F*)hCentralityRhoMultiplicity->Projection(1, 2);
   Plotting2D PRhoVsMultiplicity;
   PRhoVsMultiplicity.New(hRhoVsMultiplicity);
   PRhoVsMultiplicity.SetAxisLabel("#bf{Multiplicity}", "#bf{#rho} (GeV/#it{c})");
   PRhoVsMultiplicity.NewLatex(0.8,0.9,legendHeader);
-  PRhoVsMultiplicity.Plot(Form("%s/RhoVsMultiplicity.%s", outputDir, suffix), true);
+  PRhoVsMultiplicity.Plot(Form("%s/RhoVsMultiplicity.%s", outputDir.Data(), suffix), true);
 
   Plotting2D POccupancyCentrality;
   POccupancyCentrality.New(hOccupancyCentrality);
   POccupancyCentrality.SetAxisLabel("#bf{Centrality (%)}", "#bf{Occupancy}");
   POccupancyCentrality.SetAxisRange(0, 100, 0.01, 20000);
   POccupancyCentrality.NewLatex(0.8,0.9,legendHeader);
-  POccupancyCentrality.Plot(Form("%s/OccupancyCentrality.%s", outputDir, suffix),false,true,false);
+  POccupancyCentrality.Plot(Form("%s/OccupancyCentrality.%s", outputDir.Data(), suffix),false,true,false);
 
   // Build an event histogram that has one bin called 0-10% and another called 10-30%,30-50%,50-90% and 0-90%
   TH1F* hCentralityBinned = new TH1F("hCentralityBinned", "Centrality", 5, 0, 5);
@@ -248,14 +250,43 @@ void plotEventQA(TDirectory* dEvent, TDirectory* dEventQA, GlobalOptions optns)
     // draw labels with the number of events rotated by 90 degrees
     l.DrawLatex(i-0.5,  1.1 * content, Form("%.0f", content));
   }
-  cCentralityBinned->SaveAs(Form("%s/CentralityBinned.%s", outputDir, suffix));
+  cCentralityBinned->SaveAs(Form("%s/CentralityBinned.%s", outputDir.Data(), suffix));
 
   Plotting1D POccupancy;
   AvoidLogYconflict(hOccupancy);
   POccupancy.New(hOccupancy);
   POccupancy.SetAxisLabel("#bf{Occupancy}", "#bf{Counts}");
   POccupancy.NewLatex(0.9,0.9,legendHeader);
-  POccupancy.Plot(Form("%s/Occupancy.%s", outputDir, suffix),false,true,false);
+  POccupancy.Plot(Form("%s/Occupancy.%s", outputDir.Data(), suffix),false,true,false);
+
+  EventCuts eventCutsForPlot(optns);
+  const float leadingJetPtOverPtHatMax = eventCutsForPlot.GetLeadingJetPtOverPtHatMax();
+
+  if (hLeadingJetPtOverPtHat)
+  {
+    Plotting1D PLeadingJetPtOverPtHat;
+    AvoidLogYconflict(hLeadingJetPtOverPtHat);
+    PLeadingJetPtOverPtHat.New(hLeadingJetPtOverPtHat);
+    PLeadingJetPtOverPtHat.SetAxisRange(0., 5.);
+    PLeadingJetPtOverPtHat.SetAxisLabel("#bf{#it{p}_{T}^{leading jet}/#hat{p}_{T}}", "#bf{Counts}");
+    PLeadingJetPtOverPtHat.NewLatex(0.9,0.9,legendHeader);
+    if (leadingJetPtOverPtHatMax > 0.f)
+      PLeadingJetPtOverPtHat.NewLine(leadingJetPtOverPtHatMax, 1e-12, leadingJetPtOverPtHatMax, 1e12, 2, 2, kRed, Form("cut = %.1f", leadingJetPtOverPtHatMax));
+    PLeadingJetPtOverPtHat.Plot(Form("%s/LeadingJetPtOverPtHat.%s", outputDir.Data(), suffix), false, true, false);
+  }
+
+  if (hLeadingPLJetPtOverPtHat)
+  {
+    Plotting1D PLeadingPLJetPtOverPtHat;
+    AvoidLogYconflict(hLeadingPLJetPtOverPtHat);
+    PLeadingPLJetPtOverPtHat.New(hLeadingPLJetPtOverPtHat);
+    PLeadingPLJetPtOverPtHat.SetAxisRange(0., 5.);
+    PLeadingPLJetPtOverPtHat.SetAxisLabel("#bf{#it{p}_{T}^{leading PL jet}/#hat{p}_{T}}", "#bf{Counts}");
+    PLeadingPLJetPtOverPtHat.NewLatex(0.9,0.9,legendHeader);
+    if (leadingJetPtOverPtHatMax > 0.f)
+      PLeadingPLJetPtOverPtHat.NewLine(leadingJetPtOverPtHatMax, 1e-12, leadingJetPtOverPtHatMax, 1e12, 2, 2, kRed, Form("cut = %.1f", leadingJetPtOverPtHatMax));
+    PLeadingPLJetPtOverPtHat.Plot(Form("%s/LeadingPLJetPtOverPtHat.%s", outputDir.Data(), suffix), false, true, false);
+  }
 
   EXIT
 }
@@ -276,9 +307,23 @@ void plotJets(TDirectory *dJets, GlobalOptions optns, TString dirname)
     std::cout << "Number of entries in hDLJetPtVsPLJetPt: " << hDLJetPtVsPLJetPt->GetEntries() << std::endl;
     Plotting2D PResponseMatrix;
     PResponseMatrix.New(hDLJetPtVsPLJetPt);
-    PResponseMatrix.SetAxisLabel("#bf{#it{p}_{T}^{DL} (GeV/#it{c})}", "#bf{#it{p}_{T}^{PL} (GeV/#it{c})}");
-    
-    PResponseMatrix.SetAxisRange(0, 200, 0, 200);
+    PResponseMatrix.SetAxisLabel("#bf{#it{p}_{T}^{PL} (GeV/#it{c})}", "#bf{#it{p}_{T}^{DL} (GeV/#it{c})}");
+
+    // In log-z mode, include the smallest positive bin so sparse high-pt bins remain visible.
+    double zMinPositive = hDLJetPtVsPLJetPt->GetMaximum();
+    for (int iX = 1; iX <= hDLJetPtVsPLJetPt->GetNbinsX(); iX++)
+    {
+      for (int iY = 1; iY <= hDLJetPtVsPLJetPt->GetNbinsY(); iY++)
+      {
+        double val = hDLJetPtVsPLJetPt->GetBinContent(iX, iY);
+        if (val > 0 && val < zMinPositive)
+          zMinPositive = val;
+      }
+    }
+    if (zMinPositive <= 0 || zMinPositive >= hDLJetPtVsPLJetPt->GetMaximum())
+      zMinPositive = 1e-12;
+
+    PResponseMatrix.SetAxisRange(0, 200, 0, 200, zMinPositive, hDLJetPtVsPLJetPt->GetMaximum());
     PResponseMatrix.Plot(Form("%s/ResponseMatrix.%s", outputDir, suffix), 0, 0, 1);
 
     // Plot response matrix projections
@@ -494,88 +539,67 @@ void plotJetQA(TDirectory *dJetQA,TString dirname,GlobalOptions optns)
   PDLJetEtaOccupancy.SetLegend(0.1,0.9,0.1,0.4);
   PDLJetEtaOccupancy.NewLatex(0.9,0.9,legendHeaderJets, StdTextSize*0.5, 0.06*1.8);
   PDLJetEtaOccupancy.Plot(Form("%s/DLJetEtaOccupancy.%s", outputDir.Data(), suffix));
-    
+
+  // ------------------> DL<->PL jet matching QA
+  if (optns.isMC)
+  {
+    TH1F *hJetMatchingDeltaR = (TH1F *)dJetQA->Get("hJetMatchingDeltaR");
+    if (hJetMatchingDeltaR)
+    {
+      Plotting1D PDeltaR;
+      AvoidLogYconflict(hJetMatchingDeltaR);
+      PDeltaR.New(hJetMatchingDeltaR, "", -1, 1, kBlack, "hist");
+      PDeltaR.SetAxisLabel("#bf{#Delta R(DL jet, PL jet)}", "#bf{Counts}");
+      PDeltaR.NewLatex(0.9,0.9,legendHeaderJets);
+      PDeltaR.Plot(Form("%s/JetMatchingDeltaR.%s", outputDir.Data(), suffix),false,true);
+    }
+    else
+    {
+      WARN("Missing hJetMatchingDeltaR. Skipping DL<->PL matching QA plots.")
+    }
+
+    TH2F *hJetMatchingDeltaRvsPLJetPt = (TH2F *)dJetQA->Get("hJetMatchingDeltaRvsPLJetPt");
+    if (hJetMatchingDeltaRvsPLJetPt)
+    {
+      Plotting2D PDeltaRvsPt;
+      PDeltaRvsPt.New(hJetMatchingDeltaRvsPLJetPt);
+      PDeltaRvsPt.SetAxisRange(0, 200, 0, 1);
+      PDeltaRvsPt.SetAxisLabel("#bf{#it{p}_{T}^{PL Jet} (GeV/#it{c})}", "#bf{#Delta R(DL jet, PL jet)}");
+      PDeltaRvsPt.NewLatex(0.8,0.9,legendHeaderJets);
+      PDeltaRvsPt.Plot(Form("%s/JetMatchingDeltaRvsPLJetPt.%s", outputDir.Data(), suffix),false,false,true);
+    }
+
+    THnSparseF *hJetMatchingDEtaDPhiPLJetPt = (THnSparseF *)dJetQA->Get("hJetMatchingDEtaDPhiPLJetPt");
+    if (hJetMatchingDEtaDPhiPLJetPt)
+    {
+      // axis 0: dEta, axis 1: dPhi, axis 2: PL jet pT
+      TH2F *hJetMatchingDPhiVsDEta = (TH2F *)hJetMatchingDEtaDPhiPLJetPt->Projection(1, 0);
+      hJetMatchingDPhiVsDEta->SetName("hJetMatchingDPhiVsDEta");
+      Plotting2D PDEtaDPhi;
+      PDEtaDPhi.New(hJetMatchingDPhiVsDEta);
+      PDEtaDPhi.SetAxisLabel("#bf{#Delta#eta = #eta_{DL}-#eta_{PL}}", "#bf{#Delta#phi = #phi_{DL}-#phi_{PL}}");
+      PDEtaDPhi.NewLatex(0.8,0.9,legendHeaderJets);
+      PDEtaDPhi.Plot(Form("%s/JetMatchingDEtaDPhi.%s", outputDir.Data(), suffix),false,false,true);
+    }
+    else
+    {
+      WARN("Missing hJetMatchingDEtaDPhiPLJetPt. Skipping DL<->PL dEta-dPhi matching map.")
+    }
+
+    // sanity check of the now-wired-up DL vs matched PL momentum comparisons
+    TH2F *hDLJetPVsPLJetP = (TH2F *)dJetQA->Get("hDLJetPVsPLJetP");
+    if (hDLJetPVsPLJetP)
+    {
+      Plotting2D PPVsP;
+      PPVsP.New(hDLJetPVsPLJetP);
+      PPVsP.SetAxisRange(0, 100, 0, 100);
+      PPVsP.SetAxisLabel("#bf{#it{p}^{DL Jet} (GeV/#it{c})}", "#bf{#it{p}^{PL Jet} (GeV/#it{c})}");
+      PPVsP.NewLatex(0.8,0.9,legendHeaderJets);
+      PPVsP.Plot(Form("%s/DLJetPVsPLJetP.%s", outputDir.Data(), suffix),false,false,true);
+    }
+  }
 
   EXIT
-}
-
-void plotPhotonMCEfficiency(TDirectory *dGammas, TDirectory *dIsoGammas, GlobalOptions optns)
-{
-  ENTER
-  if (!optns.isMC)
-    return;
-  if (!dGammas)
-  {
-    WARN("Gammas directory missing. Skipping photon MC efficiency.")
-    return;
-  }
-
-  TH1F *hGen = (TH1F *)dGammas->Get("hGammaGenPtSignalInAcc");
-  TH1F *hRecoCuts = (TH1F *)dGammas->Get("hIsoGammaMCPtSignal");
-  TH1F *hRecoFull = dIsoGammas ? (TH1F *)dIsoGammas->Get("hIsoGammaMCPtSignal") : nullptr;
-  if (!hGen || !hRecoCuts)
-  {
-    WARN("Missing photon efficiency histograms (hGammaGenPtSignalInAcc / hIsoGammaMCPtSignal). Skipping.")
-    return;
-  }
-
-  TString mcOutputDir = Form("%s/Gammas/MC", optns.analysisDirPath.Data());
-  createDirectory(mcOutputDir.Data());
-
-  TH1F *hDenom = (TH1F *)hGen->Rebin(nPtBins, "hGammaGenPtSignalInAcc_rebinned", ptBins);
-  TH1F *hNumCuts = (TH1F *)hRecoCuts->Rebin(nPtBins, "hIsoGammaMCPtSignal_clusterCuts_rebinned", ptBins);
-  TH1F *hRecoEff = (TH1F *)hNumCuts->Clone("ReconstructionEfficiency");
-  hRecoEff->Divide(hDenom);
-  hRecoEff->GetYaxis()->SetTitle("#it{#epsilon}_{reco}");
-  hRecoEff->GetXaxis()->SetTitle("#it{p}_{T}^{gen} (GeV/#it{c})");
-
-  Plotting1D PRecoEff;
-  PRecoEff.New(hRecoEff, "Cluster cuts");
-  PRecoEff.SetAxisLabel("#bf{#it{p}_{T}^{gen} (GeV/#it{c})}", "#bf{#it{#epsilon}_{reco}}");
-  PRecoEff.SetAxisRange(ptBins[0], ptBins[nPtBins], 0., 1.05);
-  PRecoEff.NewLatex(0.8, 0.9, legendHeader);
-  PRecoEff.Plot(Form("%s/ReconstructionEfficiency.%s", mcOutputDir.Data(), suffix), kFALSE, kFALSE);
-
-  TH1F *hFullEff = nullptr;
-  TH1F *hM02Eff = nullptr;
-  if (hRecoFull)
-  {
-    TH1F *hNumFull = (TH1F *)hRecoFull->Rebin(nPtBins, "hIsoGammaMCPtSignal_iso_rebinned", ptBins);
-    hFullEff = (TH1F *)hNumFull->Clone("FullEfficiency");
-    hFullEff->Divide(hDenom);
-    hFullEff->GetYaxis()->SetTitle("#it{#epsilon}_{full}");
-    hFullEff->GetXaxis()->SetTitle("#it{p}_{T}^{gen} (GeV/#it{c})");
-
-    Plotting1D PFullEff;
-    PFullEff.New(hFullEff, "Cluster + M02 + iso");
-    PFullEff.SetAxisLabel("#bf{#it{p}_{T}^{gen} (GeV/#it{c})}", "#bf{#it{#epsilon}_{full}}");
-    PFullEff.SetAxisRange(ptBins[0], ptBins[nPtBins], 0., 1.05);
-    PFullEff.NewLatex(0.8, 0.9, legendHeader);
-    PFullEff.Plot(Form("%s/FullEfficiency.%s", mcOutputDir.Data(), suffix), kFALSE, kFALSE);
-
-    hM02Eff = (TH1F *)hNumFull->Clone("M02Efficiency");
-    hM02Eff->Divide(hNumCuts);
-    hM02Eff->GetYaxis()->SetTitle("#it{#epsilon}_{M02}");
-    hM02Eff->GetXaxis()->SetTitle("#it{p}_{T}^{gen} (GeV/#it{c})");
-
-    Plotting1D PM02Eff;
-    PM02Eff.New(hM02Eff, "M02");
-    PM02Eff.SetAxisLabel("#bf{#it{p}_{T}^{gen} (GeV/#it{c})}", "#bf{#it{#epsilon}_{M02}}");
-    PM02Eff.SetAxisRange(ptBins[0], ptBins[nPtBins], 0., 1.05);
-    PM02Eff.NewLatex(0.8, 0.9, legendHeader);
-    PM02Eff.Plot(Form("%s/M02Efficiency.%s", mcOutputDir.Data(), suffix), kFALSE, kFALSE);
-  }
-
-  TFile fEff(Form("%s/PhotonEfficiency.root", mcOutputDir.Data()), "RECREATE");
-  hDenom->Write("hGammaGenPtSignalInAcc");
-  hNumCuts->Write("hIsoGammaMCPtSignal_clusterCuts");
-  hRecoEff->Write();
-  if (hFullEff)
-  {
-    hFullEff->Write();
-    hM02Eff->Write();
-  }
-  fEff.Close();
 }
 
 void plotGammas(TDirectory *dIsoGammas, TString GammaType, GlobalOptions optns)
@@ -2114,8 +2138,6 @@ void plotHistosFromTree(TString AnalysisDirectory, bool isDebugRun = false, TStr
   else WARN("Dir Gammas not found. Skipping");
   if(dIsoGammas) plotGammas(dIsoGammas, "IsoGammas", optns);
   else WARN("Dir IsoGammas not found. Skipping");
-  if (optns.isMC)
-    plotPhotonMCEfficiency(dGammas, dIsoGammas, optns);
   if(dTriggerPhotonsSignal) plotGammas(dTriggerPhotonsSignal, "TriggerPhotonsSignal", optns);
   else WARN("Dir TriggerPhotonsSignal not found. Skipping");
   if(dTriggerPhotonsReference) plotGammas(dTriggerPhotonsReference, "TriggerPhotonsReference", optns);

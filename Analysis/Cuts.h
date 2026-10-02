@@ -18,13 +18,17 @@ private:
   float zVtxMax = 10;
   int OccupancyMin = 0;
   int OccupancyMax = 99999;
+  // Disabled if <= 0. Evaluated with a jet loop after occupancy cuts.
+  float LeadingJetPtOverPtHatMax = -1.f;
 
 public:
   int GetOccupancyMin() {return OccupancyMin;};
   int GetOccupancyMax() {return OccupancyMax;};
+  float GetLeadingJetPtOverPtHatMax() {return LeadingJetPtOverPtHatMax;};
   EventCuts(GlobalOptions optns);
   ~EventCuts() {};
   bool PassedCuts(Event &Event);
+  bool PassedLeadingJetPtOverPtHat(float leadingJetPt, float pthat);
 };
 
 EventCuts::EventCuts(GlobalOptions optns)
@@ -37,6 +41,11 @@ EventCuts::EventCuts(GlobalOptions optns)
   YAML::Node chosencut = ycut[(std::string)optns.cutString];
   OccupancyMin = chosencut["event_occupancy_min"].IsDefined() ? chosencut["event_occupancy_min"].as<int>() : standardcut["event_occupancy_min"].as<int>();
   OccupancyMax = chosencut["event_occupancy_max"].IsDefined() ? chosencut["event_occupancy_max"].as<int>() : standardcut["event_occupancy_max"].as<int>();
+  LeadingJetPtOverPtHatMax = chosencut["event_max_leadingjetpt_over_pthat"].IsDefined() ? chosencut["event_max_leadingjetpt_over_pthat"].as<float>() : standardcut["event_max_leadingjetpt_over_pthat"].as<float>();
+  if (LeadingJetPtOverPtHatMax > 0.f)
+    LOG(Form("%s EventCuts: reject events with leadingJetPt/pthat > %.1f", optns.cutString.Data(), LeadingJetPtOverPtHatMax))
+  else
+    LOG(Form("%s EventCuts: leadingJetPt/pthat cut disabled", optns.cutString.Data()))
 }
 
 bool EventCuts::PassedCuts(Event &Event)
@@ -63,6 +72,15 @@ bool EventCuts::PassedCuts(Event &Event)
 
   Event.Selected = passed;
   return passed;
+}
+
+bool EventCuts::PassedLeadingJetPtOverPtHat(float leadingJetPt, float pthat)
+{
+  if (LeadingJetPtOverPtHatMax <= 0.f)
+    return true;
+  if (pthat <= 0.f || leadingJetPt < 0.f)
+    return true;
+  return (leadingJetPt / pthat) <= LeadingJetPtOverPtHatMax;
 }
 
 // -----------------------------------------------------------
@@ -215,6 +233,9 @@ private:
   float pTisoCorrectedMax = 0;
   TDirectory *hQADir = nullptr;
 
+  bool isPromptIsolatedAtGen(Cluster IsoGamma);
+  void FillEfficiencyMCPt(Cluster IsoGamma, double step);
+
 public:
   IsoGammaCuts(GlobalOptions optns, TDirectory *hQADirIsoGammas);
   ~IsoGammaCuts() {};
@@ -303,6 +324,70 @@ IsoGammaCuts::IsoGammaCuts(GlobalOptions optns, TDirectory *hQADirIsoGammas)
   LOG(Form("Gamma %s Acceptance: %.2f < EMCal_Eta < %.2f | %.2f < EMCal_Phi < %.2f | %.2f < DCal_Eta < %.2f | %.2f < DCal_Phi < %.2f | %.2f < DCalHole_Eta < %.2f | %.2f < DCalHole_Phi < %.2f", ClusterAcceptance.Data(), EMCalEtaPhiMinMax[0][0], EMCalEtaPhiMinMax[0][1], EMCalEtaPhiMinMax[1][0], EMCalEtaPhiMinMax[1][1], DCalEtaPhiMinMax[0][0], DCalEtaPhiMinMax[0][1], DCalEtaPhiMinMax[1][0], DCalEtaPhiMinMax[1][1], DCalHoleEtaPhiMinMax[0][0], DCalHoleEtaPhiMinMax[0][1], DCalHoleEtaPhiMinMax[1][0], DCalHoleEtaPhiMinMax[1][1]))
 }
 
+bool IsoGammaCuts::isPromptIsolatedAtGen(Cluster IsoGamma)
+{
+  if (!IsPromptPhotonTag(IsoGamma.MCTag, false))
+    return false;
+
+  float pTisoGen = 0.f;
+  if (IsoGamma.MCClusterIso >= 0.f)
+    pTisoGen = IsoGamma.MCClusterIso;
+  else
+    pTisoGen = IsoGamma.TrueClusterIsoCharged / CalculateIsoCorrectionFactor(IsoGamma.Eta(), 0.8, 0.4) - IsoGamma.TrueClusterIsoBckPerp * TMath::Pi() * 0.4 * 0.4;
+  return pTisoGen < pTisoCorrectedMax;
+}
+
+void IsoGammaCuts::FillEfficiencyMCPt(Cluster IsoGamma, double step)
+{
+  // skip clusters that have no matched MC particle
+  if (hQADir == nullptr || IsoGamma.MCClusterPt < 0.f)
+    return;
+
+  const bool isTruePhoton = IsoGamma.isPhoton() &&
+                            !CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kMergedPi0) &&
+                            !CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kMergedEta);
+  const bool isTruePhotonNoConv = isTruePhoton && !CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kConvertedPhoton);
+  if (isTruePhoton)
+  {
+    TH2F *hTrue = (TH2F *)hQADir->FindObject("hTruePhotonMCPtAfterCuts");
+    if (hTrue)
+      hTrue->Fill(step, IsoGamma.MCClusterPt, IsoGamma.EventWeight);
+    TH2F *hTrueMCRec = (TH2F *)hQADir->FindObject("hTruePhotonMCRecPtAfterCuts");
+    if (hTrueMCRec)
+      hTrueMCRec->Fill(step, IsoGamma.Pt(), IsoGamma.EventWeight);
+
+    if (isTruePhotonNoConv)
+    {
+      TH2F *hTrueNoConv = (TH2F *)hQADir->FindObject("hTruePhotonNoConvMCPtAfterCuts");
+      if (hTrueNoConv)
+        hTrueNoConv->Fill(step, IsoGamma.MCClusterPt, IsoGamma.EventWeight);
+      TH2F *hTrueNoConvMCRec = (TH2F *)hQADir->FindObject("hTruePhotonNoConvMCRecPtAfterCuts");
+      if (hTrueNoConvMCRec)
+        hTrueNoConvMCRec->Fill(step, IsoGamma.Pt(), IsoGamma.EventWeight);
+    }
+  }
+  const bool isPromptIso = isPromptIsolatedAtGen(IsoGamma);
+  const bool isPromptIsolatedAtGenNoConv = isPromptIso && !CheckTagBit(IsoGamma.MCTag, ClusterOrigin::kConvertedPhoton);
+  if (isPromptIso)
+  {
+    TH2F *hPrompt = (TH2F *)hQADir->FindObject("hPromptIsoGenMCPtAfterCuts");
+    if (hPrompt)
+      hPrompt->Fill(step, IsoGamma.MCClusterPt, IsoGamma.EventWeight);
+    TH2F *hPromptMCRec = (TH2F *)hQADir->FindObject("hPromptIsoGenMCRecPtAfterCuts");
+    if (hPromptMCRec)
+      hPromptMCRec->Fill(step, IsoGamma.Pt(), IsoGamma.EventWeight);
+    if (isPromptIsolatedAtGenNoConv)
+    {
+      TH2F *hPromptNoConv = (TH2F *)hQADir->FindObject("hPromptIsoGenNoConvMCPtAfterCuts");
+      if (hPromptNoConv)
+        hPromptNoConv->Fill(step, IsoGamma.MCClusterPt, IsoGamma.EventWeight);
+      TH2F *hPromptNoConvMCRec = (TH2F *)hQADir->FindObject("hPromptIsoGenNoConvMCRecPtAfterCuts");
+      if (hPromptNoConvMCRec)
+        hPromptNoConvMCRec->Fill(step, IsoGamma.Pt(), IsoGamma.EventWeight);
+    }
+  }
+}
+
 // additional function in case one wants apply shower shape cut but not isolation cut
 bool IsoGammaCuts::PassedShowerShapeCuts(Cluster IsoGamma)
 {
@@ -315,7 +400,10 @@ bool IsoGammaCuts::PassedShowerShapeCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(9., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(9., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 9.);
+  }
   return passed;
 }
 
@@ -339,7 +427,10 @@ bool IsoGammaCuts::PassedIsoGammaCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(10., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(10., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 10.);
+  }
   return passed;
 }
 
@@ -348,7 +439,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
   bool passed = true;
   // Check if event was loaded.
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(0., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 0.);
+  }
   if (hQADir != nullptr)
     ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(0., IsoGamma.Pt(), IsoGamma.EventWeight);
   // Check cluster definition
@@ -365,7 +459,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(1., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(1., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 1.);
+  }
   // check cluster energy
   if (IsoGamma.E < EMin || IsoGamma.E > EMax)
   {
@@ -374,7 +471,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(2., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(2., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 2.);
+  }
   // check cluster time
   if (IsoGamma.Time < TimeMin || IsoGamma.Time > TimeMax)
   {
@@ -383,7 +483,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(3., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(3., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 3.);
+  }
   
   // check cells per cluster
   if (IsoGamma.NCells < NcellsMin)
@@ -393,7 +496,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(4., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(4., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 4.);
+  }
   // Check number of local maxima
   if (IsoGamma.NLM > NLMMax)
   {
@@ -402,7 +508,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(5., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(5., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 5.);
+  }
   // Check distance to bad channel
   if (IsoGamma.DistanceToBadChannel < DistanceToBadChannelMin)
   {
@@ -411,7 +520,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(6., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(6., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 6.);
+  }
   // Check track matching
   if (doTrackMatching && IsoGamma.MatchedTrack.P > 0 && IsoGamma.MatchedTrack.dEta < MatchDetaMax && IsoGamma.MatchedTrack.dEta > MatchDetaMin && IsoGamma.MatchedTrack.dPhi > MatchDphiMin && IsoGamma.MatchedTrack.dPhi < MatchDphiMax && (IsoGamma.E / IsoGamma.MatchedTrack.P) < MatchVetoMax)
   {
@@ -423,7 +535,10 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
     }
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(7., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 7.);
+  }
   // Check Fplus
   if (IsoGamma.EFrac > FplusMax || IsoGamma.IsExotic)
   {
@@ -432,25 +547,16 @@ bool IsoGammaCuts::PassedClusterCuts(Cluster IsoGamma)
       ((TH2F *)hQADir->FindObject("hpTSpectrumLossFromIndividualCuts"))->Fill(8., IsoGamma.Pt(), IsoGamma.EventWeight);
   }
   if (passed && hQADir != nullptr)
+  {
     ((TH2F *)hQADir->FindObject("hpTSpectraAfterSubsequentCuts"))->Fill(8., IsoGamma.Pt(), IsoGamma.EventWeight);
+    FillEfficiencyMCPt(IsoGamma, 8.);
+  }
   return passed;
 }
 
 bool IsoGammaCuts::isSignal(Cluster IsoGamma)
 {
-  if (!IsPromptPhotonTag(IsoGamma.MCTag, false))
-    return false;
-
-  float pTisoGen = 0.f;
-  if (IsoGamma.MCClusterIso >= 0.f)
-  {
-    pTisoGen = IsoGamma.MCClusterIso;
-  }
-  else
-  {
-    pTisoGen = IsoGamma.TrueClusterIsoCharged / CalculateIsoCorrectionFactor(IsoGamma.Eta(), 0.8, 0.4) - IsoGamma.TrueClusterIsoBckPerp * TMath::Pi() * 0.4 * 0.4;
-  }
-  if (!(pTisoGen < pTisoCorrectedMax))
+  if (!isPromptIsolatedAtGen(IsoGamma))
     return false;
   if (IsoGamma.IsoChargedCorrected > pTisoCorrectedMax)
     return false;

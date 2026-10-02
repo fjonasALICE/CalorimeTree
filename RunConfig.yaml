@@ -114,16 +114,16 @@ Run3MC_LHC26b9_GJMC:
   path: /software/flo/CalorimeTree/tools/testingOutput
   label: "Run3MC_LHC26b9_GJMC"
   trainconfigs:
-    Run3: Standard,JetRadius_R02,JetRadius_R03
+    Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03
 Run3MC_LHC26b5_JJMC:
   isMC: true
   path: /software/flo/CalorimeTree/tools/testingOutput
   label: "Run3MC_LHC26b5_JJMC"
   trainconfigs:
-    Run3: Standard,JetRadius_R02,JetRadius_R03
+    Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03
 Run3MC_LHC26b9b5_GJJJMC:
   isMC: true
   path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D_MC/0001_LHC26b9b5_GJJJMC/converted
   label: "Run3MC_LHC26b9b5_GJJJMC"
   trainconfigs:
-    Run3: Standard,JetRadius_R02,JetRadius_R03
+    Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03

@@ -115,6 +115,12 @@ void makeHistosFromTree(TString AnalysisDirectory, int jobId = 0, TString config
 
   TreeBuffer tree(chain, optns);
 
+  auto fillPassedPtHatBin = [&](const Event &ev) {
+    ((TH1F *)hDirEvents->FindObject("hNEvents"))->Fill(6., ev.weight);
+    if (optns.doQA && hQADirEvents)
+      ((TH1F *)hQADirEvents->FindObject("hNEventswoWeights"))->Fill(6., 1);
+  };
+
   for (int iEvent = 0; iEvent < tree.NEvents; iEvent++) // Start Event loop
   {
     chain->GetEntry(iEvent); // Get event attributes from TChain:
@@ -124,6 +130,28 @@ void makeHistosFromTree(TString AnalysisDirectory, int jobId = 0, TString config
     fillHistograms(event, hDirEvents, hQADirEvents, event.weight, eventCuts, optns);
     if (!eventCuts.PassedCuts(event))
       continue;
+
+    // Optional MC pthat outlier cut: loop over jets that pass jet cuts and reject
+    // the event if leading jet pT / pthat is too large. Done here so later histogram
+    // filling (gammas, then jets) keeps its original order.
+    if (optns.doJets && optns.isMC && eventCuts.GetLeadingJetPtOverPtHatMax() > 0.f && event.pthat > 0.f)
+    {
+      std::vector<DLJet> jetsForPtHatCut;
+      saveJetsFromEventInVector(tree, jetsForPtHatCut, optns, dljetCuts.R);
+      if (dljetCuts.doUEsubtraction)
+        applyJetPtUESubtraction(jetsForPtHatCut, event, dljetCuts);
+      doJetCuts(jetsForPtHatCut, dljetCuts);
+      float leadingJetPt = -1.f;
+      for (auto &jet : jetsForPtHatCut)
+      {
+        if (jet.Pt() > leadingJetPt)
+          leadingJetPt = jet.Pt();
+      }
+      if (!eventCuts.PassedLeadingJetPtOverPtHat(leadingJetPt, event.pthat))
+        continue;
+    }
+
+    fillPassedPtHatBin(event);
 
     // ###################### Isolated Gammas ######################
     if (optns.doIsoGamma)
@@ -161,14 +189,38 @@ void makeHistosFromTree(TString AnalysisDirectory, int jobId = 0, TString config
         applyJetPtUESubtraction(DLJets, event, dljetCuts);
       }
       doJetCuts(DLJets, dljetCuts);
+      if (optns.doQA && optns.isMC && hQADirEvents && event.pthat > 0.f && !DLJets.empty())
+      {
+        float leadingJetPt = DLJets.at(0).Pt();
+        for (size_t iJet = 1; iJet < DLJets.size(); iJet++)
+        {
+          if (DLJets.at(iJet).Pt() > leadingJetPt)
+            leadingJetPt = DLJets.at(iJet).Pt();
+        }
+        ((TH1F *)hQADirEvents->FindObject("hLeadingJetPtOverPtHat"))->Fill(leadingJetPt / event.pthat, event.weight);
+      }
       fillHistograms(DLJets, event, hDirJets, hQADirJets, event.weight, optns);
       if (optns.isMC)
       {
         savePLJetsFromEventInVector(tree, PLJets, optns,dljetCuts.R);
         mapPLtoDLjets(tree, DLJets, PLJets, dljetCuts.R);
-        // the radius cut can only be applied after the mapping, otherwise indeces are wrong
-        doPLJetRadiusCuts(PLJets, dljetCuts.R);
-        fillHistograms(PLJets, DLJets, hDirJets, hQADirJets, event.weight, optns);
+        // the radius cut can only be applied after the mapping, otherwise indeces are wrong.
+        // Apply it to a COPY, not to PLJets itself: DLJets[*].MatchedPLJet holds raw pointers
+        // into PLJets set by mapPLtoDLjets above, and erasing elements from PLJets in place
+        // would shift the remaining elements' contents and silently invalidate those pointers.
+        std::vector<PLJet> PLJetsInRadius = PLJets;
+        doPLJetRadiusCuts(PLJetsInRadius, dljetCuts.R);
+        if (optns.doQA && hQADirEvents && event.pthat > 0.f && !PLJetsInRadius.empty())
+        {
+          float leadingPLJetPt = PLJetsInRadius.at(0).Pt();
+          for (size_t iJet = 1; iJet < PLJetsInRadius.size(); iJet++)
+          {
+            if (PLJetsInRadius.at(iJet).Pt() > leadingPLJetPt)
+              leadingPLJetPt = PLJetsInRadius.at(iJet).Pt();
+          }
+          ((TH1F *)hQADirEvents->FindObject("hLeadingPLJetPtOverPtHat"))->Fill(leadingPLJetPt / event.pthat, event.weight);
+        }
+        fillHistograms(PLJetsInRadius, DLJets, hDirJets, hQADirJets, event.weight, optns);
       }
     }
 

@@ -1,0 +1,90 @@
+doMakeHistos: false
+doPlotting: false
+haddThreads: 24
+nParallelJobsPerVar: 30
+doIsoGamma: true
+doJets: true
+doSubstructure: true
+doGGPi0: false
+domPi0: true
+doAnalysisExclGammaJet: false
+doPlottingExclGammaJet: false
+doCombineExclGammaJet: false
+doPurity: false
+doPlottingPurity: false
+doCorrectResults: true
+
+LHC24_pass1_skimmed:
+  isMC: false
+  isPP: true
+  path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D/0002_LHC24_pass1_skimmed_RhoSparse/converted
+  label: "Run3"
+  trainconfigs:
+    Run3: Standard,JetRadius_R02,JetRadius_R03
+
+# Run3MC_LHC26b9b5_GJJJMC:
+#   isMC: true
+#   isPP: true
+#   path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D_MC/0001_LHC26b9b5GJJJ/converted
+#   label: "Run3MC_LHC26b9b5_GJJJMC"
+#   trainconfigs:
+#     Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03
+
+# Run3MC_LHC26b9_GJMC:
+#   isMC: true
+#   isPP: true
+#   path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D_MC/0001_LHC26b9_GJMC/converted
+#   label: "Run3MC_LHC26b9_GJMC"
+#   trainconfigs:
+#     Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03
+
+# Run3MC_LHC26b5_JJMC:
+#   isMC: true
+#   isPP: true
+#   path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D_MC/0001_LHC26b5_JJMC/converted
+#   label: "Run3MC_LHC26b5_JJMC"
+#   trainconfigs:
+    # Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03
+
+Run3MC_LHC23k4i_MBMC:
+  isMC: true
+  isPP: true
+  path: /home/fjonas/analysis/CalorimeTree/trainoutput/JE_pp_AO2D_MC/0001_LHC23k4i_MBMC/converted
+  label: "Run3MC_LHC23k4i_MBMC"
+  trainconfigs:
+    Run3: Standard,JetRadius_R02,JetRadius_R03,PtHatCut4,PtHatCut4_R02,PtHatCut4_R03
+
+correctResults:
+  jobs:
+    # - name: Run3_PtHatCut4_LHC24_with_LHC26b9b5GJJJ
+    #   dataDataset: LHC24_pass1_skimmed
+    #   mcDataset: Run3MC_LHC26b9b5_GJJJMC
+    #   trainconfig: Run3
+    #   dataCut: Standard
+    #   mcCut: PtHatCut4
+    #   outputFolder: correctResultsUnifiedGJJJ/PtHatCut4
+    #   qaDir: ClusterQA
+    # - name: Run3_PtHatCut4_LHC24_with_LHC26b9GJ
+    #   dataDataset: LHC24_pass1_skimmed
+    #   mcDataset: Run3MC_LHC26b9_GJMC
+    #   trainconfig: Run3
+    #   dataCut: Standard
+    #   mcCut: PtHatCut4
+    #   outputFolder: correctResultsUnifiedGJOnly/PtHatCut4
+    #   qaDir: ClusterQA
+    # - name: Run3_PtHatCut4_LHC24_with_LHC26b5JJ
+    #   dataDataset: LHC24_pass1_skimmed
+    #   mcDataset: Run3MC_LHC26b5_JJMC
+    #   trainconfig: Run3
+    #   dataCut: Standard
+    #   mcCut: PtHatCut4
+    #   outputFolder: correctResultsUnifiedJJOnly/PtHatCut4
+    #   qaDir: ClusterQA
+    - name: Run3_PtHatCut4_LHC24_with_LHC23k4iMB
+      dataDataset: LHC24_pass1_skimmed
+      mcDataset: Run3MC_LHC23k4i_MBMC
+      trainconfig: Run3
+      dataCut: Standard
+      mcCut: PtHatCut4
+      outputFolder: correctResultsUnifiedMBOnly/PtHatCut4
+      qaDir: ClusterQA

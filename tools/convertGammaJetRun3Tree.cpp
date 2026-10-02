@@ -68,6 +68,7 @@ void createTree() {
     if (isMC) {
       outputTree->Branch("mc_event_weight", &fBuffer_mc_event_weight);
       outputTree->Branch("mc_event_rho", &fBuffer_mc_event_rho);
+      outputTree->Branch("mc_event_pthat", &fBuffer_mc_event_pthat);
       outputTree->Branch("mc_event_ismultipleassigned", &fBuffer_mc_event_ismultipleassigned);
       outputTree->Branch("cluster_mc_origin", &fBuffer_cluster_mc_origin);
       // TODO check why leading energy fraction is sometimes above one (is the amplitude the one from MC particle maybe?)
@@ -329,6 +330,12 @@ void readAndFillTree(TTree* tEvents, TTree* tClusters, TTree* tJets, TTree* tJet
         tMCEvent->GetEntry(j);
         fBuffer_mc_event_weight = tMCEvent->GetBranch("fWeight")->GetLeaf("fWeight")->GetValue();
         fBuffer_mc_event_rho = tMCEvent->GetBranch("fRho")->GetLeaf("fRho")->GetValue();
+        fBuffer_mc_event_pthat = -1.f;
+        if (auto pthardBranch = tMCEvent->GetBranch("fPtHard")) {
+          if (auto pthardLeaf = pthardBranch->GetLeaf("fPtHard")) {
+            fBuffer_mc_event_pthat = pthardLeaf->GetValue();
+          }
+        }
         fBuffer_mc_event_ismultipleassigned = tMCEvent->GetBranch("fIsMultipleAssigned")->GetLeaf("fIsMultipleAssigned")->GetValue();
       }
 

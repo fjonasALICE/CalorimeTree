@@ -3,8 +3,8 @@ source /software/centralsoft/spack/share/spack/setup-env.sh
 spack load root
 source venv/bin/activate
 folder=JE_pp_AO2D_MC
-outputname=JE_LHC26b9_GJMC
-outputTreeName=0001_LHC26b9_GJMC
+outputname=JE_LHC23k4i_MBMC
+outputTreeName=0001_LHC23k4i_MBMC
 # python3 downloadHyperloop.py --inputfilelist=inputfiles.txt --outputfolder=/alf/data/calorimetrees/je_derived_data/${outputname} --filename=AO2D.root,AnalysisResults.root --nThreads=7
 
 # optional, download trees directlz
@@ -20,7 +20,7 @@ outputTreeName=0001_LHC26b9_GJMC
 # hadd -f -k /alf/data/calorimetrees/${folder}/${outputTreeName}/AnalysisResults_merged.root $(find /alf/data/calorimetrees/${folder}/${outputTreeName} -type f -name "AnalysisResults.root")
 
 # Run conversion to appropriate format
-python3 startConversion.py --input=/alf/data/calorimetrees/${folder}/${outputTreeName} --nFilesPerJob=10 
+# python3 startConversion.py --input=/alf/data/calorimetrees/${folder}/${outputTreeName} --nFilesPerJob=10 
 
 # Split into different centrality classes (skip for pp)
 # python3 RunEventSorting.py --inputfiles=/alf/data/calorimetrees/${folder}/${outputTreeName}/converted/InputFiles_GammaIsoTree_Run3.txt --output=/alf/data/calorimetrees/${folder}/${outputTreeName}/sorted --centralities=0-10,0-30,10-30,30-50,50-90,0-100

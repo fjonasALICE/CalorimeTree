@@ -12,5 +12,6 @@ eval `$(which alienv) -w /home/fjonas/alice/sw --no-refresh printenv O2Physics/l
 
 # python3 start.py --config RunConfigIsopp2024skimmed.yaml
 # python3 start.py --config RunConfigMCLHC26b5JJ.yaml
-# python3 start.py --config RunConfigMCLHC26b9GJ.yaml
-python3 start.py --config RunConfigMCLHC26b9b5GJJJ.yaml
+python3 start.py --config RunConfigUnified.yaml
+# python3 start.py --config RunConfigMCLHC26b9b5GJJJ.yaml
+# python3 start.py --config RunConfigMCLHC23k4iMBMC.yaml

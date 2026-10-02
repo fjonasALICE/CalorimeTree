@@ -215,6 +215,7 @@ public:
   // ------------ Event branches ---------------
   float Event_RhoMC;
   float Event_Weight = 1.f;
+  float Event_PtHat = -1.f;
   float Event_Xsection;
   unsigned short Event_Ntrials;
 
@@ -439,6 +440,8 @@ void TreeBuffer::ReadRun3TreeIntoBuffer(TChain *tree, GlobalOptions optns)
   if (optns.isMC) {
     tree->SetBranchAddress("mc_event_weight", &Event_Weight);
     tree->SetBranchAddress("mc_event_rho", &Event_RhoMC);
+    if (tree->GetBranch("mc_event_pthat"))
+      tree->SetBranchAddress("mc_event_pthat", &Event_PtHat);
     // TODO check if we will need the MC iso information
     tree->SetBranchAddress("cluster_mc_origin", &MCCluster_Origin);
     tree->SetBranchAddress("cluster_mc_leadingenergyfraction", &MCCluster_LeadingEnergyFraction);

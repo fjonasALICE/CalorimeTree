@@ -4,6 +4,9 @@ Standard:
 
   event_occupancy_min: 0
   event_occupancy_max: 1000
+  # MC only: reject events with leading reconstructed jet pT / pthat above this value.
+  # Disabled if <= 0. Typical values are 3 or 4.
+  event_max_leadingjetpt_over_pthat: -1
 
   # ----------------------------> Cluster Cuts
   #RapidityCut
@@ -111,6 +114,18 @@ Occupancy5000: #Occupancy cut
 Occupancy8000: #Occupancy cut
   event_occupancy_min: 0
   event_occupancy_max: 8000
+
+# MC pthat outlier rejection (leading reconstructed jet pT / pthat)
+PtHatCut3:
+  event_max_leadingjetpt_over_pthat: 3
+PtHatCut4:
+  event_max_leadingjetpt_over_pthat: 4
+PtHatCut4_R02:
+  jet_Radius: 0.2
+  event_max_leadingjetpt_over_pthat: 4
+PtHatCut4_R03:
+  jet_Radius: 0.3
+  event_max_leadingjetpt_over_pthat: 4
 
 AreaCut_R02:
   jet_Radius: 0.2
